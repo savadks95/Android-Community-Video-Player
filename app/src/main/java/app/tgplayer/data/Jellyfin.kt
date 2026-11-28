@@ -75,36 +75,43 @@ object Jellyfin {
             }.orEmpty()
         }
 
+    /**
+     * https couldn't connect to an address typed without a scheme. Signing in over [httpAddress] would send the
+     * password and token unencrypted, so the caller must ask the user first rather than retry silently.
+     */
+    class NoHttps(val httpAddress: String) : IOException("This server doesn't answer over HTTPS")
+
     /** Signs in and keeps the server; [address] may lack a scheme and the port is kept as typed. */
     suspend fun signIn(address: String, user: String, password: String): JellyfinServer = withContext(Dispatchers.IO) {
         val trimmed = address.trim().trimEnd('/')
         val hasScheme = trimmed.startsWith("http://") || trimmed.startsWith("https://")
-        // No scheme given: try https first so a routable server never sees the password (and the long-lived
-        // token) in cleartext, and fall back to http only when https can't connect — LAN servers, self-signed
-        // certs. A reachable https server that rejects us (e.g. 401) is NOT retried in cleartext. Typed scheme kept.
-        val candidates = if (hasScheme) listOf(trimmed) else listOf("https://$trimmed", "http://$trimmed")
+        // No scheme given: https only. Silently falling back to http let anyone on the network block https and
+        // read the password (and the long-lived token) in cleartext. When https can't connect (LAN servers,
+        // self-signed certs), NoHttps lets the UI ask before retrying with an explicit http:// address.
+        // A server that answered (e.g. 401) is never retried. A typed scheme is used as is.
+        val url = if (hasScheme) trimmed else "https://$trimmed"
         val body = JSONObject().put("Username", user).put("Pw", password).toString()
-        var lastError: Exception? = null
-        for ((i, url) in candidates.withIndex()) {
-            try {
-                val auth = JSONObject(request(url, "/Users/AuthenticateByName", null, "POST", body))
-                val name = runCatching { JSONObject(request(url, "/System/Info/Public", null)).optString("ServerName") }.getOrNull()
-                return@withContext JellyfinServer(
-                    url,
-                    name?.ifEmpty { null } ?: url.substringAfter("://"),
-                    auth.getJSONObject("User").getString("Id"),
-                    auth.getJSONObject("User").optString("Name", user),
-                    auth.getString("AccessToken"),
-                ).also { server = it }
-            } catch (e: Exception) {
-                lastError = e
-                // Downgrade to http only when https couldn't connect, never when the server answered.
-                val connectFailed = e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
-                    e is java.net.UnknownHostException || e is java.net.NoRouteToHostException || e is javax.net.ssl.SSLException
-                if (!(i < candidates.lastIndex && connectFailed)) throw e
-            }
+        try {
+            val auth = JSONObject(request(url, "/Users/AuthenticateByName", null, "POST", body))
+            val name = runCatching { JSONObject(request(url, "/System/Info/Public", null)).optString("ServerName") }.getOrNull()
+            JellyfinServer(
+                url,
+                name?.ifEmpty { null } ?: url.substringAfter("://"),
+                auth.getJSONObject("User").getString("Id"),
+                auth.getJSONObject("User").optString("Name", user),
+                auth.getString("AccessToken"),
+            ).also { server = it }
+        } catch (e: Exception) {
+            throw httpsUnreachable(trimmed, e) ?: e
         }
-        throw lastError ?: java.io.IOException("Couldn't reach $address")
+    }
+
+    /** [NoHttps] when https couldn't even connect to [typed], an address without a scheme; null if the server answered. */
+    internal fun httpsUnreachable(typed: String, e: Exception): NoHttps? {
+        if (typed.startsWith("http://") || typed.startsWith("https://")) return null
+        val connectFailed = e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
+            e is java.net.UnknownHostException || e is java.net.NoRouteToHostException || e is javax.net.ssl.SSLException
+        return if (connectFailed) NoHttps("http://$typed") else null
     }
 
     /** Forgets the server here and ends this device's session on it. */

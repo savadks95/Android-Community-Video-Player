@@ -139,7 +139,12 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, castPlayer).setSessionActivity(openApp).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    // The service is exported so media controllers can bind, but not every installed app may read what's playing
+    // (titles from private Telegram chats) or drive it. Allowed: this app (player screen, notification) and trusted
+    // controllers — system apps, or apps granted MEDIA_CONTENT_CONTROL or notification access (Android Auto, Wear).
+    // The lock screen, shade and Bluetooth use the platform session, which this doesn't affect.
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        session.takeIf { controllerInfo.packageName == packageName || controllerInfo.isTrusted }
 
     // Swiping the app away stops a paused/finished player instead of leaving a dead notification.
     override fun onTaskRemoved(rootIntent: Intent?) {

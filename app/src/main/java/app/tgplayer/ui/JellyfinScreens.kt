@@ -25,12 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -203,6 +205,7 @@ fun JellyfinSignInSheet(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var httpAddress by remember { mutableStateOf<String?>(null) } // set when https failed: ask before cleartext
     fun signIn() {
         if (address.isBlank() || user.isBlank()) {
             error = "Enter the server address and your user name"
@@ -214,12 +217,35 @@ fun JellyfinSignInSheet(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
             try {
                 Jellyfin.signIn(address, user.trim(), password)
                 onSignedIn()
+            } catch (e: Jellyfin.NoHttps) {
+                httpAddress = e.httpAddress
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't sign in"
             } finally {
                 busy = false
             }
         }
+    }
+    httpAddress?.let { http ->
+        AlertDialog(
+            onDismissRequest = { httpAddress = null },
+            title = { Text("Sign in without encryption?") },
+            text = {
+                Text(
+                    "This server doesn't answer over HTTPS. Over plain HTTP your password and sign-in are sent unencrypted, " +
+                        "so others on the same network could read them. Only continue on a network you trust, like your home Wi-Fi.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    httpAddress = null
+                    address = http // the field shows the http:// address that will be used
+                    signIn()
+                }) { Text("Use HTTP") }
+            },
+            dismissButton = { TextButton(onClick = { httpAddress = null }) { Text("Cancel") } },
+            containerColor = Cinema.PanelHigh,
+        )
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Panel) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding()) {

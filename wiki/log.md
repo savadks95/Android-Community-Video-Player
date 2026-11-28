@@ -148,3 +148,11 @@ README; Play checklist now requires the Telegram-API line first in the store des
 monetization (sponsored messages), forbids piracy framing, and records Telegram's 10-day breach
 notice to the developer account. Not done: user-supplied api_id fallback (optional). See
 [[licensing-patent-risk]].
+
+## [2026-11-28] security | Attack-surface review; three should-fixes landed
+Reviewed manifest/exported components, credential storage, TLS, SQL, Drop It and Cast servers, network
+clients. No must-fixes. Fixed: (1) Jellyfin no longer falls back to http silently — `NoHttps` +
+"Sign in without encryption?" dialog (`JellyfinTest`); (2) `PlaybackService.onGetSession` serves only
+this app and `isTrusted` controllers; (3) `PlayerActivity.dropForeignExtras` ignores private extras on
+intents without `Settings.playerIntentKey`. Open: debug-key release signing (owner). New page
+[[security]] (closes audit item #18).

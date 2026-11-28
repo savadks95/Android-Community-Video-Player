@@ -49,6 +49,11 @@ object Settings {
     var preferredSubtitleLanguage: String
         get() = prefs.getString("pref_text_lang", "").orEmpty()
         set(value) = prefs.edit().putString("pref_text_lang", value).apply()
+
+    /** A random secret made once: the exported player trusts its private extras only on intents that carry it. */
+    val playerIntentKey: String
+        get() = prefs.getString("player_intent_key", null)
+            ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("player_intent_key", it).apply() }
     /** Network drives added in Browse, as a JSON array ([app.tgplayer.local.NetworkDrives] reads it). */
     var networkDrivesJson: String
         get() = prefs.getString("network_drives", "[]").orEmpty()

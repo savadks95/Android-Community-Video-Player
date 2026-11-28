@@ -148,6 +148,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         Telegram.start(this)
         Store.init(this)
         Settings.init(this)
+        dropForeignExtras(intent)
         Cast.getSingletonInstance(this).initialize() // before the Cast button composes
         subtitleScaleState = Settings.subtitleScale
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -651,6 +652,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         saveProgress()
+        dropForeignExtras(intent)
         setIntent(intent)
         telegramRef = null
         telegramItem = null
@@ -686,7 +688,18 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         super.onDestroy()
     }
 
+    /**
+     * Exported for "Open with", so any app can start this screen. Only TG Player's own screens may use the private
+     * extras (a Telegram chat message, a playlist, open-only): another app's intent keeps just its data URI, as a
+     * normal VIEW. Reading a foreign Bundle can throw on unknown Parcelables, so that counts as foreign too.
+     */
+    private fun dropForeignExtras(intent: Intent) {
+        val key = runCatching { intent.getStringExtra(EXTRA_KEY) }.getOrNull()
+        if (key != Settings.playerIntentKey) intent.replaceExtras(null as Bundle?)
+    }
+
     companion object {
+        private const val EXTRA_KEY = "key"
         private const val EXTRA_CHAT = "chat"
         private const val EXTRA_MESSAGE = "message"
         private const val EXTRA_URIS = "uris"
@@ -694,16 +707,19 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         private const val EXTRA_INDEX = "index"
         private const val EXTRA_OPEN_ONLY = "open_only"
 
+        /** Every intent this app builds for the player carries the key [dropForeignExtras] checks. */
+        private fun own(context: Context): Intent =
+            Intent(context, PlayerActivity::class.java).putExtra(EXTRA_KEY, Settings.run { init(context); playerIntentKey })
+
         /** Opens the player on whatever is already playing (from the mini player), without loading anything. */
-        fun openCurrent(context: Context): Intent =
-            Intent(context, PlayerActivity::class.java).putExtra(EXTRA_OPEN_ONLY, true)
+        fun openCurrent(context: Context): Intent = own(context).putExtra(EXTRA_OPEN_ONLY, true)
 
         fun intent(context: Context, chatId: Long, messageId: Long): Intent =
-            Intent(context, PlayerActivity::class.java).putExtra(EXTRA_CHAT, chatId).putExtra(EXTRA_MESSAGE, messageId)
+            own(context).putExtra(EXTRA_CHAT, chatId).putExtra(EXTRA_MESSAGE, messageId)
 
         /** A playlist of local files or links, starting at [index]. */
         fun intent(context: Context, uris: List<String>, titles: List<String>?, index: Int): Intent =
-            Intent(context, PlayerActivity::class.java)
+            own(context)
                 .putStringArrayListExtra(EXTRA_URIS, ArrayList(uris))
                 .apply { if (titles != null) putStringArrayListExtra(EXTRA_TITLES, ArrayList(titles)) }
                 .putExtra(EXTRA_INDEX, index)
