@@ -2,6 +2,7 @@ package app.tgplayer.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -24,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.tgplayer.BuildConfig
+import app.tgplayer.R
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import app.tgplayer.data.Store
@@ -50,6 +54,12 @@ fun MoreScreen(modifier: Modifier = Modifier) {
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     val networkCache by produceState(0L, refresh) { value = withContext(Dispatchers.IO) { runCatching { StreamCache.usedBytes(context) }.getOrDefault(0L) } }
+    var showLicences by rememberSaveable { mutableStateOf(false) }
+    if (showLicences) {
+        BackHandler { showLicences = false }
+        LicencesScreen(onBack = { showLicences = false }, modifier)
+        return
+    }
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
         item { BrandHeader("More", "Settings and storage") }
@@ -113,7 +123,7 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         item { Group("About") }
         item {
             Text(
-                "TG Player ${BuildConfig.VERSION_NAME}\nTDLib 1.8.70 · Media3 1.11.1 · FFmpeg 6.0 audio decoders · dav1d 1.5.5 AV1 decoder\nAll built from official sources.\n\n" +
+                "TG Player ${BuildConfig.VERSION_NAME}\nTDLib 1.8.70 · Media3 1.11.1 · FFmpeg 6.0.1 audio decoders · dav1d 1.5.5 AV1 decoder\nAll built from official sources.\n\n" +
                     "An unofficial app built on the Telegram API; not made or endorsed by Telegram.",
                 Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim,
             )
@@ -129,6 +139,33 @@ fun MoreScreen(modifier: Modifier = Modifier) {
             ActionRow("Privacy policy", "What TG Player keeps on this phone and what it sends where") {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))) }
             }
+        }
+        // Apache 2.0, MIT, BSD, LGPL (FFmpeg) and OFL (Montserrat) all require their notices to ship with the app.
+        item {
+            ActionRow("Open-source licences", "FFmpeg, dav1d, TDLib, AndroidX and the other software TG Player is built on") {
+                showLicences = true
+            }
+        }
+    }
+}
+
+/** The bundled third-party notices, one Text per paragraph so the ~300 KB file scrolls lazily. */
+@Composable
+private fun LicencesScreen(onBack: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val paragraphs by produceState(emptyList<String>()) {
+        value = withContext(Dispatchers.IO) {
+            // git's autocrlf may check the file out with \r\n on Windows, so normalise before splitting.
+            context.resources.openRawResource(R.raw.third_party_notices).bufferedReader().use { it.readText() }
+                .replace("\r\n", "\n").split("\n\n")
+        }
+    }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+        item { BackHeader("Open-source licences", "Software TG Player is built on", onBack) }
+        items(paragraphs) { p ->
+            // Section headings are "====…\n== Title" paragraphs in the notices file.
+            if (p.startsWith("====") && "\n== " in p) Group(p.substringAfter("\n== "))
+            else Text(p, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
         }
     }
 }

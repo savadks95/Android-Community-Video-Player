@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import java.util.Base64
 import java.util.Properties
 
@@ -83,7 +84,8 @@ android {
         }
     }
 
-    // The BouncyCastle jars (via smbj/sshj) each carry the same licence files.
+    // The BouncyCastle jars (via smbj/sshj) each carry the same licence files. The notices the app must ship
+    // are in res/raw/third_party_notices.txt (More > Open-source licences), not META-INF.
     packaging {
         resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
     }
@@ -99,6 +101,28 @@ android {
 configurations.configureEach {
     resolutionStrategy.eachDependency { if (requested.group == "org.bouncycastle") useVersion("1.86") }
 }
+
+// Every library group the release APK ships must be credited in the in-app notices: a new dependency fails the
+// build until res/raw/third_party_notices.txt names its group on a "Maven:" line (or a parent as "androidx.*").
+// tails: checks Maven groups only. Native libs, the font and Google's bundled third_party_licenses are curated by
+// hand; refresh them when those versions change (see wiki/licensing-patent-risk.md).
+val checkLicenseNotices by tasks.registering {
+    val notices = layout.projectDirectory.file("src/main/res/raw/third_party_notices.txt")
+    val groups = configurations.named("releaseRuntimeClasspath").map { cfg ->
+        cfg.incoming.resolutionResult.allComponents.mapNotNull { (it.id as? ModuleComponentIdentifier)?.group }.toSortedSet()
+    }
+    inputs.file(notices)
+    inputs.property("groups", groups)
+    doLast {
+        val credited = notices.asFile.readLines().filter { it.startsWith("Maven: ") }
+            .flatMap { it.removePrefix("Maven: ").split(", ") }
+        val missing = groups.get().filterNot { g ->
+            credited.any { c -> c == g || (c.endsWith(".*") && g.startsWith(c.dropLast(1))) }
+        }
+        check(missing.isEmpty()) { "No licence notice for $missing: credit them in ${notices.asFile}" }
+    }
+}
+tasks.named("preBuild") { dependsOn(checkLicenseNotices) }
 
 dependencies {
     implementation(platform(libs.compose.bom))

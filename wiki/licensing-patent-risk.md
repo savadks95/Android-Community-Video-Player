@@ -54,11 +54,31 @@ distributing an implementation is what patents cover.
   fails unless `config.h` has `CONFIG_GPL 0` and `CONFIG_NONFREE 0` → **LGPL** [verified],
   so the app need not be open source. LGPL still requires shipping FFmpeg's licence notice
   and letting users swap the library (it is a separate `.so`, so that holds).
-- **Attribution.** smbj, sshj, commons-net, BouncyCastle (see [[dependencies]]) are
-  permissive but require their licence notices to be shown. The app has **no
-  open-source-licences screen** [verified: no match in `app/src/main`]. Small
-  compliance gap, not a blocker.
-- The repo itself has no top-level `LICENSE` file.
+- **Attribution — resolved 2026-11-28.** Before, the APK carried almost no notices (AGP drops
+  META-INF licence files) and there was no licences screen. Now `res/raw/third_party_notices.txt`
+  ships in the APK and shows under **More → Open-source licences** (`MoreScreen.kt`
+  `LicencesScreen`). It covers:
+  - native: FFmpeg 6.0.1 (LGPL-2.1+, with source URL + build script), dav1d 1.5.5 (BSD-2),
+    TDLib (Boost), OpenSSL 3.5.9 inside TDLib (Apache-2.0); TDLib uses the system `libz.so`;
+  - font: Montserrat (OFL-1.1, copyright line from the shipped TTF);
+  - Maven groups (Apache-2.0 unless noted): androidx.*, Kotlin/kotlinx/JetBrains, Guava,
+    JSpecify, javax.inject, com.hierynomus, commons-net + commons-io (with their NOTICE text),
+    Firebase encoders/datatransport, Bouncy Castle (MIT), mbassador (MIT), SLF4J (MIT);
+  - Google Play services Cast (proprietary, Android SDK License) plus the open-source
+    components Google lists in each AAR's `third_party_licenses.txt` (de-duplicated).
+  Full Apache-2.0, LGPL-2.1 and OFL-1.1 texts are printed once at the end.
+- **Keeping it current.** `checkLicenseNotices` (app/build.gradle.kts, runs before every build)
+  fails when the release classpath has a Maven group not named on a `Maven:` line. Native libs,
+  the font and Google's AAR notices are a hand-curated snapshot: refresh them when FFmpeg, dav1d,
+  TDLib or play-services-cast versions change (unzip `third_party_licenses.{json,txt}` from the
+  AARs in the Gradle cache).
+- **LGPL source offer.** The notice points to the official FFmpeg tarball and our build script.
+  The strictest reading of LGPL-2.1 §6 wants the source offered from the same place as the binary:
+  attach `ffmpeg-6.0.1.tar.xz` to each GitHub release that ships an APK. [uncertain — legal reading]
+- **The app's own licence — open decision.** The GitHub repo is public with **no `LICENSE`**, i.e.
+  all rights reserved: nobody may reuse or redistribute the code, and F-Droid can't list it
+  (needs a FLOSS licence). Options weighed 2026-11-28: Apache-2.0 (matches most deps, no conflict
+  with the proprietary Cast SDK), GPL-3.0 (needs a Cast exception), MIT. Owner hasn't chosen.
 
 ## Other future risks (not patents)
 
@@ -74,6 +94,8 @@ distributing an implementation is what patents cover.
 ## Checklist
 
 - [x] FFmpeg built from source, LGPL enforced, AAC removed (`native/ffmpeg/build.sh`, 2026-11-28).
-- [ ] Add an open-source-licences screen (or bundle the notices).
+- [x] Open-source licences screen + bundled notices + build check (2026-11-28).
+- [ ] Choose a licence for TG Player's own code and add `LICENSE` (needed for F-Droid).
+- [ ] Attach the FFmpeg source tarball to GitHub releases that ship an APK (LGPL §6).
 - [ ] Decide on the Dolby/DTS/TrueHD decoders before any monetization or large-scale
       release (MediaCodec-first fallback is the cheapest de-risk).

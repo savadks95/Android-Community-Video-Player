@@ -120,3 +120,14 @@ distribution exposure.
 ## [2026-11-28] correction | dependencies: R8 status
 Claimed: "No R8/minify … No proguard-rules.pro in the repo". Actually: R8 on since e28d754 with
 app/proguard-rules.pro. Evidence: app/build.gradle.kts:77 (`isMinifyEnabled = true`).
+
+## [2026-11-28] feature | Open-source licence notices in the app
+The APK carried almost no third-party notices (AGP drops META-INF licence files; no licences screen),
+breaching attribution terms of Apache-2.0 (incl. commons NOTICE files), MIT, BSD-2 (dav1d), OFL
+(Montserrat) and LGPL-2.1 (FFmpeg). Added `res/raw/third_party_notices.txt` (exact licence texts:
+local jars/FFmpeg source + 4 fetched: OFL, dav1d COPYING, mbassador, Boost; Google's AAR
+third_party_licenses de-duplicated), a "More → Open-source licences" screen (`LicencesScreen` in
+MoreScreen.kt, lazy per-paragraph), and `checkLicenseNotices` in app/build.gradle.kts (fails the build
+on an uncredited Maven group; verified pass + fail). About text: FFmpeg 6.0 → 6.0.1. Still open: the
+app's own LICENSE (owner undecided) and attaching the FFmpeg tarball to releases. See
+[[licensing-patent-risk]].
