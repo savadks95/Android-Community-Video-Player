@@ -138,3 +138,13 @@ v0.1-dev.2 and appended an "FFmpeg source code (LGPL)" note to both release text
 libffmpegJNI.so reports only Lavc60.3.100, so the exact point release can't be pinned. Future releases
 attach the tarball build.sh uses (release step in [[conventions]]); the in-app FFmpeg notice now says
 the source is attached to every release.
+
+## [2026-11-28] compliance | Telegram API terms, trademark and piracy risks
+Audited the app against Telegram's API terms + obtaining_api_id page: compliant on own api_id,
+unofficial disclosure, title/logo, sponsored messages, no status interference. Fixes: readable
+sign-in error when Telegram rejects the app's api_id (`LoginScreen.loginError`, API_ID_INVALID /
+API_ID_PUBLISHED_FLOOD); content notice ("doesn't host or provide any videos or music") in About and
+README; Play checklist now requires the Telegram-API line first in the store description, lists
+monetization (sponsored messages), forbids piracy framing, and records Telegram's 10-day breach
+notice to the developer account. Not done: user-supplied api_id fallback (optional). See
+[[licensing-patent-risk]].

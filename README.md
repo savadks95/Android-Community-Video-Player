@@ -48,3 +48,5 @@ The **[User guide](docs/user-guide.md)** covers every screen and setting:
 ---
 
 TG Player is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram. Movie and TV data comes from [TMDB](https://www.themoviedb.org); this product uses the TMDB API but is not endorsed or certified by TMDB.
+
+TG Player doesn't host or provide any videos or music. It plays files on your phone, in your own Telegram chats and on servers you connect to. Only play content you have the rights to.

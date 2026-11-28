@@ -85,14 +85,31 @@ distributing an implementation is what patents cover.
 
 ## Other future risks (not patents)
 
-- **Telegram API terms** — the `api_id` ships inside a public app (XOR-masked into
-  BuildConfig, see [[fdroid-readiness]] B3). Telegram can **revoke the api_id**, which
-  stops the app working. Most likely *operational* break. The sponsored-message
-  requirement — the main ToS trap — is implemented (`ui/SponsoredAds.kt`).
-- **Trademark** — keep clear of Telegram naming/branding; the current disclaimer and
-  lack of Telegram branding cover this.
-- **Piracy misuse** — a general player can be misused; a store-listing / reputation
-  risk, not a patent liability.
+Audited 2026-11-28 against https://core.telegram.org/api/terms and
+https://core.telegram.org/api/obtaining_api_id.
+
+- **Telegram API terms — compliant.** Own api_id (not a public sample; checked without printing
+  it); "unofficial app built on the Telegram API" on the sign-in screen (`LoginScreen.kt`), About
+  and README (terms §2.2); no "Telegram" in the title, no Telegram logo (§2.3–2.4); sponsored
+  messages shown and viewed (`ui/SponsoredAds.kt`, §3.3); chats opened/closed like official apps,
+  no read/online-status tampering (`ui/Screens.kt` OpenChat/CloseChat, §1.4); no AI use (§1.5).
+  Store-description duties (§2.2 prominence, §3.2 list every monetization method) are in
+  `docs/google-play-checklist.md`.
+- **api_id revocation — the remaining operational risk.** Breach notices go to the Telegram
+  account that registered the app; API access ends **10 days** after an unanswered notice (§4).
+  That account must stay active and be read (in the Play checklist). If it happens anyway,
+  sign-in errors `API_ID_INVALID` / `API_ID_PUBLISHED_FLOOD` now show a plain "Telegram isn't
+  accepting sign-ins from this version… update the app" message (`LoginScreen.kt` `loginError`)
+  instead of the raw code. Not done (bigger, optional): let users enter their own api_id/hash
+  as a fallback. Users' accounts on unofficial clients are "put under observation" by Telegram
+  — a property of every third-party client, not fixable here.
+- **Trademark — compliant.** "TG Player" + amber play icon; terms only forbid the word
+  "Telegram" in titles [verified]. "TG" is a common abbreviation; whether a reviewer reads it as
+  Telegram branding is [uncertain] — renaming is the owner's call, not needed by the terms.
+- **Piracy misuse — mitigated.** No public channel search or discovery: `Library.kt`'s
+  `SearchMessages` only covers chats the user already joined. Added a "doesn't host or provide
+  any videos or music; only play content you have the rights to" notice to More → About and the
+  README, and store-description + screenshot rules to the Play checklist.
 
 ## Checklist
 

@@ -124,7 +124,10 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         item {
             Text(
                 "TG Player ${BuildConfig.VERSION_NAME}\nTDLib 1.8.70 · Media3 1.11.1 · FFmpeg 6.0.1 audio decoders · dav1d 1.5.5 AV1 decoder\nAll built from official sources.\n\n" +
-                    "An unofficial app built on the Telegram API; not made or endorsed by Telegram.",
+                    "An unofficial app built on the Telegram API; not made or endorsed by Telegram.\n\n" +
+                    // Store reviewers and rights holders look for this: the app is a player, not a content source.
+                    "TG Player doesn't host or provide any videos or music. It plays files on this phone, in your own " +
+                    "Telegram chats and on servers you connect to. Only play content you have the rights to.",
                 Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim,
             )
         }

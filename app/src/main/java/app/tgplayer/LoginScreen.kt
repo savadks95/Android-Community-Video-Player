@@ -53,6 +53,16 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import org.drinkless.tdlib.TdApi
 
+/**
+ * Telegram answers with these when it rejects the app itself, not this user: our api_id was revoked
+ * (e.g. after an unanswered API-terms notice) or rate-limited. A raw code would read like the user's fault.
+ */
+private fun loginError(e: TdException): String = when (e.message) {
+    "API_ID_INVALID", "API_ID_PUBLISHED_FLOOD" ->
+        "Telegram isn't accepting sign-ins from this version of TG Player. Update the app, or try again later."
+    else -> e.message
+}
+
 /** Phone -> code -> 2FA password. TDLib drives the steps through [state]. */
 @Composable
 fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier) {
@@ -70,7 +80,7 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
                 Telegram.send(request)
                 changingNumber = false
             } catch (e: TdException) {
-                error = e.message
+                error = loginError(e)
             } finally {
                 busy = false
             }
