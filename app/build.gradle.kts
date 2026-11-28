@@ -71,6 +71,15 @@ android {
         // on phones and keeps their data. Before any Play Store upload, switch to a real release key (one reinstall).
         release {
             signingConfig = signingConfigs.getByName("debug")
+            // R8: shrink + obfuscate app code (also scrambles Secrets as its doc intends). Keep rules for
+            // TDLib's JNI and the SSH/SMB reflection live in proguard-rules.pro. Test a release build on a
+            // device (Telegram playback, SFTP, SMB) before shipping: there are no tests to catch JNI breakage.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
