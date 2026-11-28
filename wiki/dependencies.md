@@ -1,7 +1,7 @@
 ---
 tags: [dependencies, build]
 sources: [gradle/libs.versions.toml, app/build.gradle.kts, gradle.properties]
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 # Dependencies & build
@@ -39,10 +39,21 @@ Version catalog: `gradle/libs.versions.toml`. Build: `app/build.gradle.kts`.
 (Dolby/DTS/TrueHD audio). Custom Media3 renderers for these live in
 `androidx/media3/decoder/{av1,ffmpeg}/`.
 
+`libffmpegJNI.so` is built from source by `native/ffmpeg/build.sh` (Linux/WSL + NDK r27c):
+FFmpeg 6.0.1, LGPL (script fails on GPL/nonfree), Media3 1.11.1's unmodified JNI glue,
+minSdk 26, 16 KB page-aligned. Decoders: ac3 eac3 truehd mlp dca mp3 vorbis opus flac alac
+pcm_mulaw pcm_alaw. AAC is deliberately left out — see [[licensing-patent-risk]].
+TDLib and dav1d are still prebuilt blobs.
+
+The native libs find their Java classes, callbacks and buffer fields **by name**, so
+`app/proguard-rules.pro` keeps `androidx.media3.decoder.{ffmpeg,av1}.**` and the Media3 buffer
+classes; drop those rules and FFmpeg/AV1 silently fail in release builds only.
+
 ## Build facts relevant to optimization
 
-- **No R8/minify, no resource shrinking** — `buildTypes.release` sets only
-  `signingConfig`. No `proguard-rules.pro` in the repo. See [[opt-apk-size]].
+- **R8 is on for release** (`isMinifyEnabled = true`, `app/proguard-rules.pro`, since
+  e28d754). Keep rules cover TDLib, sshj/smbj/BouncyCastle and the decoder JNI classes.
+  See [[opt-apk-size]].
 - **No ABI splits** — but ABI set is already minimal (both ARM ABIs needed:
   Redmi-class 32-bit devices need `armeabi-v7a`).
 - `gradle.properties` is minimal (`-Xmx4g`, `useAndroidX=true`) — missing common

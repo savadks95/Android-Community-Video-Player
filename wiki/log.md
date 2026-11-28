@@ -88,3 +88,35 @@ Build + unit tests green; behaviour preserved (wants on-device confirmation of s
 - #11 `rememberPlayerEvents(player)` (in MusicPlayerScreen.kt): the identical `version++` Player.Listener
   DisposableEffect that MusicPlayerScreen and MiniBar both had is now one helper. PlayerOverlay is left
   as-is (poll-only, no listener to dedup).
+
+## [2026-11-28] doc | Licensing & patent-risk page added
+Added [[licensing-patent-risk]] from the 2026-11-27 patent review, re-checked against the binary:
+`libffmpegJNI.so` (arm64) contains ff_ac3/eac3/truehd/mlp/dca/aac decoders (patent-pool audio —
+the one real exposure, intentional per README:19), no h264/hevc decoders, no GPL/nonfree strings
+(→ likely LGPL; no build script in repo to confirm). No open-source-licences screen, no top-level
+LICENSE. Also records Telegram api_id revocation risk and trademark/piracy notes. No code changed.
+Listed under Distribution in [[index]].
+
+## [2026-11-28] correction | licensing-patent-risk de-risk list
+Claimed: "prefer MediaCodec, FFmpeg as fallback" was not done. Actually: it is the default
+(EXTENSION_RENDERER_MODE_ON; Settings.preferFfmpeg switches to PREFER). Evidence:
+app/src/main/java/app/tgplayer/player/PlaybackService.kt:71-75. Page now notes it limits use, not
+distribution exposure.
+
+## [2026-11-28] build | FFmpeg rebuilt from source without AAC; release R8 fixed
+- New `native/ffmpeg/build.sh` (WSL + NDK r27c): FFmpeg 6.0.1 + Media3 1.11.1 JNI glue, pinned
+  sha256s, asserts LGPL (CONFIG_GPL/NONFREE 0), expected decoders present, aac/aac_latm absent,
+  arm64 16 KB alignment. Replaced both `libffmpegJNI.so` (1.63→1.44 MB arm64). Decoders: ac3 eac3
+  truehd mlp dca mp3 vorbis opus flac alac pcm_mulaw pcm_alaw. Why: AAC is patent-pool and every
+  Android device decodes it natively; Dolby/DTS kept by user decision. See [[licensing-patent-risk]].
+- Release build had been failing since e28d754 (R8: missing javax.el from smbj's mbassador) →
+  `-dontwarn javax.el.**`.
+- R8 also stripped the members the ffmpeg/dav1d JNI looks up by name (growOutputBuffer,
+  VideoDecoderOutputBuffer fields, Dav1dDecoder.releaseInputBuffer…) → FFmpeg audio and AV1 would
+  fail in release only. Added keeps for `androidx.media3.decoder.{ffmpeg,av1}.**` + Media3 buffer
+  classes; usage.txt confirms none removed now. Device playback not yet verified.
+- [[fdroid-readiness]]: ffmpeg source build done (TDLib, dav1d still prebuilt).
+
+## [2026-11-28] correction | dependencies: R8 status
+Claimed: "No R8/minify … No proguard-rules.pro in the repo". Actually: R8 on since e28d754 with
+app/proguard-rules.pro. Evidence: app/build.gradle.kts:77 (`isMinifyEnabled = true`).

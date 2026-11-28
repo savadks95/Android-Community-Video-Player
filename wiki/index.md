@@ -30,6 +30,8 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
 
 - [[fdroid-readiness]] — why the app isn't F-Droid-ready (prebuilt native blobs +
   the proprietary Google Cast dependency) and the two workstreams to fix it.
+- [[licensing-patent-risk]] — patent-pool audio decoders in the bundled FFmpeg
+  (Dolby/DTS/TrueHD/AAC), FFmpeg LGPL-vs-GPL to confirm, attribution, Telegram ToS.
 
 ## Related (project memory)
 

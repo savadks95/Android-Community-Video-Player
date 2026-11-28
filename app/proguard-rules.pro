@@ -22,5 +22,22 @@
 -dontwarn com.hierynomus.**
 -dontwarn org.slf4j.**
 -dontwarn javax.annotation.**
+# smbj's event bus (mbassador) has an optional EL-expression filter on javax.el, absent on Android
+# and unused by smbj. Without this R8 fails the release build on the missing classes.
+-dontwarn javax.el.**
 
-# Media3 and commons-net ship their own consumer rules / use no reflection, so they need nothing here.
+# Media3 decoder extensions: our own copies of the ffmpeg/av1 packages (not Media3's AARs, so its
+# consumer rules for them don't apply). libffmpegJNI.so / libdav1dJNI.so look up these classes,
+# their native methods and Java callbacks (growOutputBuffer, releaseInputBuffer) and the buffer
+# fields/methods they fill (data, width, yuvStrides, initForYuvFrame, ...) by name in JNI_OnLoad.
+# Without this R8 strips them and FFmpeg audio (Dolby/DTS/TrueHD) and AV1 video fail in release.
+# tails: broad keep, ceiling = a few KB of unshrunk decoder code. Narrow to the JNI-named members
+# only if size matters; check app/build/outputs/mapping/release/usage.txt after.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keep class androidx.media3.decoder.av1.** { *; }
+-keep class androidx.media3.decoder.Buffer { *; }
+-keep class androidx.media3.decoder.DecoderInputBuffer { *; }
+-keep class androidx.media3.decoder.SimpleDecoderOutputBuffer { *; }
+-keep class androidx.media3.decoder.VideoDecoderOutputBuffer { *; }
+
+# The rest of Media3 and commons-net ship their own consumer rules / use no reflection.

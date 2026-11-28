@@ -1,7 +1,7 @@
 ---
 tags: [distribution, fdroid, build]
 sources: [app/src/main/jniLibs, app/build.gradle.kts, gradle/libs.versions.toml, app/src/main/java/app/tgplayer/player/PlaybackService.kt, app/src/main/AndroidManifest.xml]
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 # F-Droid readiness
@@ -46,8 +46,8 @@ of shipping the prebuilt blob (remove `jniLibs/*.so` from the F-Droid build path
 - **TDLib** (`libtdjni.so`) — the heavy one: a large C++ build (OpenSSL, zlib). This is
   the step F-Droid maintainers have historically found painful for TDLib apps. [likely]
 - **dav1d** (`libdav1dJNI.so`) — dav1d is BSD-licensed; buildable, our JNI wrapper too. [likely]
-- **ffmpeg** (`libffmpegJNI.so`) — must be an **LGPL** FFmpeg build (no GPL/nonfree
-  components) to stay FLOSS-clean. [likely — confirm the build flags we used]
+- **ffmpeg** (`libffmpegJNI.so`) — **done (2026-11-28):** `native/ffmpeg/build.sh` builds it
+  from FFmpeg 6.0.1 + Media3 glue, LGPL enforced by the script. The F-Droid recipe can call it.
 
 Confirm each upstream version/commit and license, then write the `.fdroid.yml` / metadata
 build steps. See [[dependencies]] for the current versions.
@@ -83,7 +83,7 @@ Remove the proprietary Cast dependency for F-Droid without losing it on the Play
 - `media3-cast`'s POM wasn't inspected directly; "it pulls `play-services-cast-framework`
   transitively" is from the Cast SDK being Play Services + the Jellyfin precedent, not the
   dependency tree. Conclusion (Cast = proprietary → exclude) holds either way. [verified by precedent]
-- Exact FFmpeg build flags / licence of our prebuilt `libffmpegJNI.so` — confirm GPL-free.
+- ~~Exact FFmpeg build flags / licence~~ — resolved: rebuilt from source, LGPL (2026-11-28).
 - F-Droid policy read on 2026-11-27; stable but confirm at submission time.
 
 Sources: [F-Droid Inclusion Policy](https://www.f-droid.org/en/docs/Inclusion_Policy/) ·
