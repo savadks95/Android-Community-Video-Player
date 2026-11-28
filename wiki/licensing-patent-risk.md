@@ -72,9 +72,12 @@ distributing an implementation is what patents cover.
   the font and Google's AAR notices are a hand-curated snapshot: refresh them when FFmpeg, dav1d,
   TDLib or play-services-cast versions change (unzip `third_party_licenses.{json,txt}` from the
   AARs in the Gradle cache).
-- **LGPL source offer.** The notice points to the official FFmpeg tarball and our build script.
-  The strictest reading of LGPL-2.1 §6 wants the source offered from the same place as the binary:
-  attach `ffmpeg-6.0.1.tar.xz` to each GitHub release that ships an APK. [uncertain — legal reading]
+- **LGPL source offer — done 2026-11-28.** LGPL-2.1 §6 wants the source offered from the same
+  place as the binary, so every GitHub release with an APK attaches the FFmpeg tarball (release
+  step in [[conventions]]); the in-app notice says so and also links ffmpeg.org + our build script.
+  v0.1-dev and v0.1-dev.2 shipped the old prebuilt FFmpeg, which reports only libavcodec
+  60.3.100 (shared by 6.0 and 6.0.1; its "6.0" string is a channel-layout name, not a version),
+  so both tarballs are attached there, with a note in the release text.
 - **The app's own licence — open decision.** The GitHub repo is public with **no `LICENSE`**, i.e.
   all rights reserved: nobody may reuse or redistribute the code, and F-Droid can't list it
   (needs a FLOSS licence). Options weighed 2026-11-28: Apache-2.0 (matches most deps, no conflict
@@ -96,6 +99,6 @@ distributing an implementation is what patents cover.
 - [x] FFmpeg built from source, LGPL enforced, AAC removed (`native/ffmpeg/build.sh`, 2026-11-28).
 - [x] Open-source licences screen + bundled notices + build check (2026-11-28).
 - [ ] Choose a licence for TG Player's own code and add `LICENSE` (needed for F-Droid).
-- [ ] Attach the FFmpeg source tarball to GitHub releases that ship an APK (LGPL §6).
+- [x] FFmpeg source attached to both existing releases; release step added to [[conventions]] (2026-11-28).
 - [ ] Decide on the Dolby/DTS/TrueHD decoders before any monetization or large-scale
       release (MediaCodec-first fallback is the cheapest de-risk).

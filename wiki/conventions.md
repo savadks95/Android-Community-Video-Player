@@ -1,7 +1,7 @@
 ---
 tags: [conventions]
 sources: [app/build.gradle.kts, app/src/main/java/app/tgplayer, README.md]
-updated: 2026-11-27
+updated: 2026-11-28
 ---
 
 # Conventions
@@ -41,6 +41,12 @@ updated: 2026-11-27
 - Branch flow (project): feature branch → fast-forward into `Development` →
   push; releases cut from `Development` (debug-signed APK). `main` is the
   default/PR branch and is checked out in a separate worktree.
+- **Every GitHub release that ships an APK must also attach the FFmpeg source** (LGPL-2.1 §6,
+  see [[licensing-patent-risk]]): `gh release upload <tag> ffmpeg-6.0.1.tar.xz` — the tarball
+  `native/ffmpeg/build.sh` downloads (sha256-pinned there; default `~/ffmpeg-build/dl/` in WSL).
+  If FFmpeg is upgraded, attach the new version's tarball instead. The in-app notice
+  (`res/raw/third_party_notices.txt`) promises this. v0.1-dev and v0.1-dev.2 (old prebuilt
+  FFmpeg, exact point release unknown) carry both 6.0 and 6.0.1 tarballs.
 
 ## Not negotiable (LLM_Tails)
 

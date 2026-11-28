@@ -131,3 +131,10 @@ MoreScreen.kt, lazy per-paragraph), and `checkLicenseNotices` in app/build.gradl
 on an uncredited Maven group; verified pass + fail). About text: FFmpeg 6.0 → 6.0.1. Still open: the
 app's own LICENSE (owner undecided) and attaching the FFmpeg tarball to releases. See
 [[licensing-patent-risk]].
+
+## [2026-11-28] release | FFmpeg source attached to GitHub releases (LGPL §6)
+Uploaded ffmpeg-6.0.tar.xz + ffmpeg-6.0.1.tar.xz (official ffmpeg.org tarballs) to v0.1-dev and
+v0.1-dev.2 and appended an "FFmpeg source code (LGPL)" note to both release texts: their old prebuilt
+libffmpegJNI.so reports only Lavc60.3.100, so the exact point release can't be pinned. Future releases
+attach the tarball build.sh uses (release step in [[conventions]]); the in-app FFmpeg notice now says
+the source is attached to every release.
