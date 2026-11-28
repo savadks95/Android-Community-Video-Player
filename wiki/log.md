@@ -156,3 +156,11 @@ clients. No must-fixes. Fixed: (1) Jellyfin no longer falls back to http silentl
 this app and `isTrusted` controllers; (3) `PlayerActivity.dropForeignExtras` ignores private extras on
 intents without `Settings.playerIntentKey`. Open: debug-key release signing (owner). New page
 [[security]] (closes audit item #18).
+
+## [2026-11-28] feature | More playable extensions listed; WMV/WMA explained
+`Library.kt` browse lists gained mpg/mpeg/vob/divx/f4v and mka/m4b/ac3/eac3/amr (+ container types for
+Telegram/network streams); `unsupportedFormat` gives WMV/WMA a clear message in the player
+(LibraryTest). Verified on device (A142, Android 16) with generated clips. Platform findings, recorded in
+the Library.kt comment and docs/user-guide.md "Known limits": Android's media index types .vob/.divx/.eac3 as
+octet-stream, so phone folders on Android 11+ hide them (media-only permissions); Media3's PsExtractor
+accepts MPEG-2 program streams only (MPEG-1 .mpg sniff = false, MPEG-2 = true; checked with PsExtractor.sniff).

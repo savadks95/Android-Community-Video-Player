@@ -80,6 +80,7 @@ import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import app.tgplayer.data.Store
 import app.tgplayer.data.playableKind
+import app.tgplayer.data.unsupportedFormat
 import app.tgplayer.local.LocalMedia
 import app.tgplayer.local.NetworkDrive
 import app.tgplayer.local.NetworkDrives
@@ -220,7 +221,9 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "The file isn't there any more."
         PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "TG Player isn't allowed to read this file."
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
-            "This file format isn't supported, or the file is damaged."
+            // tails: by file name, so content:// and Telegram links (no extension) get the general message.
+            unsupportedFormat(player?.currentMediaItem?.localConfiguration?.uri?.lastPathSegment)
+                ?: "This file format isn't supported, or the file is damaged."
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ->
             "This phone can't decode this file's video or audio."
         // Name the underlying reason (e.g. "HTTP 401") rather than only Media3's error code.

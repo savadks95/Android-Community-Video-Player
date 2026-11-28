@@ -14,6 +14,17 @@ class LibraryTest {
         assertEquals(MediaKind.AUDIO, playableKind(null, "track.flac"))
         assertNull(playableKind("application/pdf", "book.pdf"))
         assertNull(playableKind("application/vnd.android.package-archive", "app.apk"))
+        // Folder listings pass no MIME: formats Media3 reads must be listed by extension.
+        for (name in listOf("Old Show.mpg", "dvd.VOB", "film.divx", "flash.f4v", "rec.mpeg")) assertEquals(name, MediaKind.VIDEO, playableKind(null, name))
+        for (name in listOf("album.mka", "book.m4b", "movie.ac3", "movie.eac3", "memo.amr")) assertEquals(name, MediaKind.AUDIO, playableKind(null, name))
+    }
+
+    @Test
+    fun unsupportedFormat_explainsWindowsMediaOnly() {
+        assertEquals(true, unsupportedFormat("Holiday.WMV")?.contains("WMV"))
+        assertEquals(true, unsupportedFormat("song.wma")?.contains("WMA"))
+        assertNull(unsupportedFormat("movie.mkv"))
+        assertNull(unsupportedFormat(null))
     }
 
     @Test
@@ -24,6 +35,8 @@ class LibraryTest {
         assertEquals("audio/mpeg", containerType("audio/mpeg", "song"))
         assertNull(containerType("application/octet-stream", "file.bin"))
         assertNull(containerType(null, null))
+        assertEquals("video/mp2p", containerType("application/octet-stream", "dvd.vob"))
+        assertEquals("audio/eac3", containerType(null, "movie.eac3"))
     }
 
     @Test

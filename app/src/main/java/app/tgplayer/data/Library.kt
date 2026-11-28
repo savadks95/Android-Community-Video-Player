@@ -217,8 +217,25 @@ object TelegramSource : LibrarySource {
     }
 }
 
-private val videoExt = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "3gp", "flv", "wmv")
-private val audioExt = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "alac")
+// Folder, network-drive and Library listings go by these alone. wmv/wma stay listed so the player can say why
+// they don't play (see unsupportedFormat). Not added, as Media3 can't read them: raw .dts, .ogv (Theora), .rm/.rmvb;
+// nor m2ts/mts (Blu-ray's 192-byte TS packets; Media3 reads 188-byte TS — untested, add if a sample plays).
+// Platform limits (verified on Android 16, 2026-11-28): Android's media index types .vob, .divx and .eac3 as
+// application/octet-stream, so with media-only permissions (no All-files access) phone folders on Android 11+
+// don't show them at all; they still list on network drives, in Telegram and on Android 8-10. And Media3's
+// MPEG reader takes MPEG-2 program streams only: old MPEG-1 (Video CD) .mpg files fail to open.
+private val videoExt = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "3gp", "flv", "wmv", "mpg", "mpeg", "vob", "divx", "f4v")
+private val audioExt = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "alac", "mka", "m4b", "ac3", "eac3", "amr")
+
+/**
+ * Why a file can't play when the reason is its format, not the file: Media3 has no reader for Windows Media's ASF
+ * container, so WMV/WMA fail even on phones with a WMA decoder. Null for anything else.
+ */
+internal fun unsupportedFormat(fileName: String?): String? =
+    when (fileName?.substringAfterLast('.', "")?.lowercase()) {
+        "wmv", "wma", "asf" -> "Windows Media files (WMV, WMA) aren't supported. Convert them to MP4 or MKV to play them here."
+        else -> null
+    }
 
 internal fun playableKind(mime: String?, fileName: String?): MediaKind? {
     val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
@@ -234,6 +251,8 @@ private val containerByExt = mapOf(
     "mp4" to "video/mp4", "m4v" to "video/mp4", "mov" to "video/mp4", "3gp" to "video/mp4", "m4a" to "audio/mp4",
     "ts" to "video/mp2t", "avi" to "video/x-msvideo", "flv" to "video/x-flv",
     "mp3" to "audio/mpeg", "flac" to "audio/flac", "ogg" to "audio/ogg", "opus" to "audio/ogg", "wav" to "audio/wav",
+    "mpg" to "video/mp2p", "mpeg" to "video/mp2p", "vob" to "video/mp2p", "divx" to "video/x-msvideo", "f4v" to "video/mp4",
+    "m4b" to "audio/mp4", "ac3" to "audio/ac3", "eac3" to "audio/eac3", "amr" to "audio/amr",
 )
 
 /**

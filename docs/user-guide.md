@@ -580,3 +580,9 @@ Being on the list doesn't guarantee a file plays: an unusual codec inside a fami
 - **Notification:** tapping it opens the app, not the exact video.
 - **Android TV:** there's no dedicated TV layout yet.
 - **Playlists:** no playlists of your own (yet). Queues come from folders, seasons and lists.
+- **File formats that don't play:**
+  - Windows Media (WMV, WMA): the app says so when you open one.
+  - Old MPEG-1 `.mpg` files (Video CD era); MPEG-2 `.mpg` from DVDs and TV recorders plays.
+  - RealMedia (`.rm`, `.rmvb`), Theora (`.ogv`), raw `.dts` files, and old Flash `.flv` that isn't H.264.
+  - Codecs this phone has no decoder for, such as VC-1, H.266 or Dolby Vision profile 5.
+- **Files hidden in phone folders:** on Android 11 and newer, `.vob`, `.divx` and `.eac3` files don't appear in the phone's folders, because Android doesn't count them as media. Open them with **Open with → TG Player** from a file manager, or rename `.divx` to `.avi` and `.vob` to `.mpg`. They do show on network drives and in Telegram.
