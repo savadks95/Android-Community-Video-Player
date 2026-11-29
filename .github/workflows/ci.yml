@@ -1,0 +1,53 @@
+name: CI
+
+# Verifies every change compiles and the unit tests pass. Shipping stays manual
+# (real keys + on-device smoke test); CI only needs the app to build, so it
+# writes a placeholder local.properties: app/build.gradle.kts error()s at
+# configure time without telegram.apiId/apiHash, which blocks tests too.
+on:
+  push:
+    branches: [Development, main]
+  pull_request:
+    branches: [Development, main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # compileSdk 37 / build-tools 37.0.0 are preview components. --channel=3
+      # allows the canary channel (and all below it). If a later run can't find
+      # these, they have moved channels or version — update here.
+      - name: Install preview SDK packages
+        run: yes | sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Placeholder keys satisfy the configure-time gate (apiId must be digits,
+      # apiHash non-empty). The APK won't connect to Telegram — fine for CI.
+      - name: Write placeholder local.properties
+        run: |
+          echo "telegram.apiId=1" >> local.properties
+          echo "telegram.apiHash=ci_placeholder" >> local.properties
+
+      - name: Unit tests + debug build
+        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace

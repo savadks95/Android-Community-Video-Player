@@ -41,6 +41,14 @@ updated: 2026-11-28
 - Branch flow (project): feature branch → fast-forward into `Development` →
   push; releases cut from `Development` (debug-signed APK). `main` is the
   default/PR branch and is checked out in a separate worktree.
+- **CI** (`.github/workflows/ci.yml`): on PRs and pushes to `Development`/`main`,
+  runs `./gradlew testDebugUnitTest assembleDebug` on `ubuntu-latest` (JDK 17).
+  Writes a placeholder `local.properties` (`telegram.apiId=1` / non-empty
+  `apiHash`) so the configure-time key gate (build.gradle.kts:16) passes without
+  secrets; the CI APK can't reach Telegram, which is fine — it only verifies
+  compile + tests. Installs preview SDK `platforms;android-37` /
+  `build-tools;37.0.0` via `sdkmanager --channel=3`. Does **not** replace the
+  on-device release smoke test.
 - **Every GitHub release that ships an APK must also attach the FFmpeg source** (LGPL-2.1 §6,
   see [[licensing-patent-risk]]): `gh release upload <tag> ffmpeg-6.0.1.tar.xz` — the tarball
   `native/ffmpeg/build.sh` downloads (sha256-pinned there; default `~/ffmpeg-build/dl/` in WSL).

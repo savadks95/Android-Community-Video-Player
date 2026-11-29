@@ -164,3 +164,14 @@ Telegram/network streams); `unsupportedFormat` gives WMV/WMA a clear message in 
 the Library.kt comment and docs/user-guide.md "Known limits": Android's media index types .vob/.divx/.eac3 as
 octet-stream, so phone folders on Android 11+ hide them (media-only permissions); Media3's PsExtractor
 accepts MPEG-2 program streams only (MPEG-1 .mpg sniff = false, MPEG-2 = true; checked with PsExtractor.sniff).
+
+## [2026-11-29] build | GitHub Actions CI added
+Added `.github/workflows/ci.yml`: on PRs and pushes to `Development`/`main`, runs
+`./gradlew testDebugUnitTest assembleDebug` on `ubuntu-latest` (JDK 17). The build error()s at
+configure time without `telegram.apiId`/`apiHash` (build.gradle.kts:16), which blocks the tests too,
+so CI writes a placeholder `local.properties` (apiId=1 / non-empty apiHash) — no GitHub secrets, the
+CI APK just can't reach Telegram, which is fine for a compile+test gate. Installs preview SDK
+`platforms;android-37` / `build-tools;37.0.0` via `sdkmanager --channel=3` (compileSdk 37 / buildTools
+37.0.0 are preview). Gap it does NOT close: the on-device release smoke test (JNI/Compose on a real
+phone). Not verified here — a GitHub Actions run (first push) is the check; the preview-SDK fetch is the
+likeliest first-run failure. Noted in [[conventions]] Git/release.
