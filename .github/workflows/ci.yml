@@ -32,6 +32,12 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default packages include the obsolete "tools" package,
+          # which Google removed from the repo (sdkmanager exits 1). Install
+          # nothing here — licenses are still accepted; the next step installs
+          # the platform/build-tools we actually need.
+          packages: ''
 
       # compileSdk 37 / build-tools 37.0.0 are preview components. --channel=3
       # allows the canary channel (and all below it). If a later run can't find
