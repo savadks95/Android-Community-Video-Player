@@ -39,11 +39,11 @@ jobs:
           # the platform/build-tools we actually need.
           packages: ''
 
-      # compileSdk 37 / build-tools 37.0.0 are preview components. --channel=3
-      # allows the canary channel (and all below it). If a later run can't find
-      # these, they have moved channels or version — update here.
-      - name: Install preview SDK packages
-        run: yes | sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0"
+      # compileSdk `release(37) { minorApiLevel = 2 }` maps to the android-37.2
+      # platform — API 37 platforms are versioned by minor, there is no plain
+      # "android-37" package. Both these are final (non-beta/rc), so no channel flag.
+      - name: Install SDK packages
+        run: yes | sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
