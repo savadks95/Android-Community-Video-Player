@@ -256,7 +256,7 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
 
     when (sheet) {
         MusicSheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) {
-            OptionsSheet(player, timers) { sheet = MusicSheet.EQUALIZER }
+            OptionsSheet(player, timers, host) { sheet = MusicSheet.EQUALIZER }
         }
         MusicSheet.EQUALIZER -> ModalBottomSheet(
             onDismissRequest = { sheet = null }, containerColor = Cinema.Panel,

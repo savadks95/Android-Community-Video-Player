@@ -883,6 +883,7 @@ private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) ->
     BackHandler(onBack = up)
     val entries by produceState<List<Entry>?>(null, dir.path) { value = LocalMedia.list(dir, Settings.showHiddenFiles) }
     val media = entries.orEmpty().mapNotNull { it.item }
+    var excluded by remember { mutableStateOf(Settings.excludedFolders.toSet()) }
     LazyColumn(modifier, contentPadding = bottomPad) {
         item { BackHeader(dir.name.ifEmpty { dir.path }, dir.path, up) { LibraryToggle(Uri.fromFile(dir).toString()) } }
         val list = entries
@@ -892,7 +893,18 @@ private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) ->
             else -> items(list, key = { it.file.path }) { e ->
                 val item = e.item
                 if (item == null) {
-                    ListRow(e.file.name, null, { onNavigate(e.file.path) }) { IconTile(Icons.Rounded.Folder, paletteFor(e.file.name), 44.dp) }
+                    val hidden = e.file.path in excluded
+                    ListRow(
+                        e.file.name,
+                        if (hidden) "Hidden from Videos & Music · long-press to show" else null,
+                        { onNavigate(e.file.path) },
+                        onLongClick = {
+                            excluded = if (hidden) excluded - e.file.path else excluded + e.file.path
+                            Settings.excludedFolders = excluded.toList()
+                            AppEvents.resumed.value++ // re-scan the Videos/Music grids
+                            Toast.makeText(context, if (hidden) "Folder shown again" else "“${e.file.name}” hidden from Videos & Music", Toast.LENGTH_SHORT).show()
+                        },
+                    ) { IconTile(Icons.Rounded.Folder, paletteFor(e.file.name), 44.dp) }
                 } else {
                     ListRow(
                         e.file.name, formatSize(item.sizeBytes), { context.play(media, media.indexOf(item)) },

@@ -30,6 +30,10 @@ object Settings {
     var preferFfmpeg by bool("prefer_ffmpeg", false)
     /** Shorten silent stretches in the audio (ExoPlayer silence-skipping). */
     var skipSilence by bool("skip_silence", false)
+    /** Even out loud and quiet parts (dynamic-range compression) so quiet dialogue stays audible. */
+    var nightMode by bool("night_mode", false)
+    /** Ask the display to switch to the playing video's frame rate (smoother motion; may flash on switch). */
+    var matchFrameRate by bool("match_frame_rate", false)
     /** Subtitle text size as a fraction of video height (SubtitleView fractional size). */
     var subtitleScale by float("subtitle_scale", 0.0533f)
     /** Subtitle text colour (ARGB). */
@@ -78,6 +82,10 @@ object Settings {
     var libraryFolders: List<String>
         get() = prefs.getString("library_folders", "").orEmpty().split('\n').filter { it.isNotBlank() }
         set(value) = prefs.edit().putString("library_folders", value.distinct().joinToString("\n")).apply()
+    /** Folder paths hidden from the Videos and Music lists. */
+    var excludedFolders: List<String>
+        get() = prefs.getString("excluded_folders", "").orEmpty().split('\n').filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString("excluded_folders", value.distinct().joinToString("\n")).apply()
 
     private fun int(key: String, default: Int) = object : kotlin.properties.ReadWriteProperty<Any?, Int> {
         override fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>) = prefs.getInt(key, default)

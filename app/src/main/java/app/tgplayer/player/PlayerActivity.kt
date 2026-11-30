@@ -200,6 +200,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             error = null
             subtitleDelayState = 0
             player?.let(::syncFromPlayer)
+            applyFrameRate()
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -208,7 +209,10 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             findSubtitleOnline(tracks)
         }
 
-        override fun onVideoSizeChanged(videoSize: VideoSize) = applyRotation()
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            applyRotation()
+            applyFrameRate() // the video's frame rate is known once it starts decoding
+        }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playingState = isPlaying
@@ -511,6 +515,26 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         }
     }
 
+    /**
+     * Asks the display to run at the playing video's frame rate when the user turned matching on, so 24/25/30 fps
+     * film stops juddering on a 60 Hz panel. Seamless on Android 11+ displays that support it; otherwise a brief
+     * black flash on the switch. Setting 0 restores the system default (no preference).
+     * tails: via [WindowManager.LayoutParams.preferredRefreshRate] (one call, API 21+). Ceiling: the system picks the
+     * nearest mode and may ignore it (60 Hz-only panels, or the user's "force 60 Hz" setting). Upgrade: per-mode
+     * `preferredDisplayModeId` picking, or `Surface.setFrameRate` with CHANGE_FRAME_RATE_ALWAYS on the video surface.
+     */
+    private fun applyFrameRate() {
+        val rate = if (Settings.matchFrameRate && !audioOnly) PlaybackService.videoFrameRate() else 0f
+        if (window.attributes.preferredRefreshRate == rate) return
+        window.attributes = window.attributes.apply { preferredRefreshRate = rate }
+    }
+
+    override val matchFrameRate get() = Settings.matchFrameRate
+    override fun setMatchFrameRate(on: Boolean) {
+        Settings.matchFrameRate = on
+        applyFrameRate()
+    }
+
     override fun adjustBrightness(delta: Float): Float {
         if (brightness < 0) {
             val current = window.attributes.screenBrightness
@@ -776,6 +800,9 @@ interface PlayerHost {
     /** (kind, range in ms) the viewer can skip: Jellyfin intros and recaps. */
     val skippable: List<Pair<String, LongRange>>
     fun cycleRotation(): String
+    /** Whether the display is asked to match the video's frame rate. */
+    val matchFrameRate: Boolean
+    fun setMatchFrameRate(on: Boolean)
     fun adjustBrightness(delta: Float): Float
     fun adjustVolume(delta: Float): Float
     fun enterPip()

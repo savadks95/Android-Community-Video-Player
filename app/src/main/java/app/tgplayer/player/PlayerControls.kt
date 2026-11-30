@@ -386,7 +386,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
 
     when (sheet) {
         Sheet.TRACKS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { TracksSheet(player, host) }
-        Sheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { OptionsSheet(player, timers) { sheet = Sheet.EQUALIZER } }
+        Sheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { OptionsSheet(player, timers, host) { sheet = Sheet.EQUALIZER } }
         Sheet.EQUALIZER -> ModalBottomSheet(
             onDismissRequest = { sheet = null }, containerColor = Cinema.Panel,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -546,13 +546,15 @@ private fun trackLabel(f: Format, n: Int): String {
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun OptionsSheet(player: Player, timers: PlaybackTimers, openEqualizer: () -> Unit) {
+internal fun OptionsSheet(player: Player, timers: PlaybackTimers, host: PlayerHost, openEqualizer: () -> Unit) {
     var speed by remember { mutableFloatStateOf(player.playbackParameters.speed) }
     var sleep by remember { mutableStateOf(timers.sleepLabel()) }
     var ab by remember { mutableStateOf(timers.abLabel()) }
     var boost by remember { mutableStateOf(AudioFx.boostMb) }
     var background by remember { mutableStateOf(Settings.backgroundVideo) }
     var skipSilence by remember { mutableStateOf(Settings.skipSilence) }
+    var night by remember { mutableStateOf(Settings.nightMode) }
+    var matchFps by remember { mutableStateOf(host.matchFrameRate) }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
         SheetTitle("Playback speed")
         ChoiceRow(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f).map { it to "${it.toString().removeSuffix(".0")}×" }, speed) { speed = it; player.setPlaybackSpeed(it) }
@@ -590,6 +592,22 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, openEqualizer:
                 Dim("Shorten silent stretches in the audio")
             }
             Switch(skipSilence, { skipSilence = it; PlaybackService.setSkipSilence(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Night mode", style = MaterialTheme.typography.titleSmall)
+                Dim("Even out loud and quiet parts (clearer dialogue)")
+            }
+            Switch(night, { night = it; AudioFx.setNightMode(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Match frame rate", style = MaterialTheme.typography.titleSmall)
+                Dim("Switch the screen to the video's rate for smoother motion (may flash)")
+            }
+            Switch(matchFps, { matchFps = it; host.setMatchFrameRate(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
         }
 
         SheetTitle("Media info")

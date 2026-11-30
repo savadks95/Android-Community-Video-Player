@@ -1,6 +1,8 @@
 package app.tgplayer.player
 
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
+import android.os.Build
 import androidx.media3.common.C
 import app.tgplayer.data.Settings
 
@@ -59,14 +61,44 @@ object AudioFx {
         private set
     private var booster: LoudnessEnhancer? = null
     var boostMb: Int = 0; private set // millibels; 1000 = +10 dB
+    private var compressor: DynamicsProcessing? = null
 
     @Synchronized
     fun attach(audioSessionId: Int) {
         if (audioSessionId == sessionId || audioSessionId == C.AUDIO_SESSION_ID_UNSET) return
         release()
         sessionId = audioSessionId
-        // Re-apply the user's choice to the new session.
+        // Re-apply the user's choices to the new session.
         if (boostMb > 0) setBoost(boostMb)
+        if (Settings.nightMode) setNightMode(true)
+    }
+
+    /**
+     * Night mode: a limiter/compressor that caps loud peaks so quiet dialogue stays audible.
+     * tails: fixed threshold/ratio, no user controls; needs Android 9+ (DynamicsProcessing). Upgrade:
+     * expose strength, or do it in [EqualizerProcessor] for pre-9 devices.
+     */
+    @Synchronized
+    fun setNightMode(on: Boolean) {
+        Settings.nightMode = on
+        runCatching {
+            if (sessionId == C.AUDIO_SESSION_ID_UNSET || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+            if (on) {
+                val channels = 2
+                val cfg = DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, channels,
+                    /* preEqInUse = */ false, 0, /* mbcInUse = */ false, 0, /* postEqInUse = */ false, 0, /* limiterInUse = */ true,
+                ).build()
+                val dp = compressor ?: DynamicsProcessing(0, sessionId, cfg).also { compressor = it }
+                for (ch in 0 until channels) {
+                    // inUse, enabled, linkGroup, attackMs, releaseMs, ratio, thresholdDb, postGainDb
+                    dp.setLimiterByChannelIndex(ch, DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 4f, -20f, 6f))
+                }
+                dp.enabled = true
+            } else {
+                compressor?.enabled = false
+            }
+        }
     }
 
     @Synchronized
@@ -84,6 +116,8 @@ object AudioFx {
     fun release() {
         runCatching { booster?.release() }
         booster = null
+        runCatching { compressor?.release() }
+        compressor = null
         sessionId = C.AUDIO_SESSION_ID_UNSET
     }
 }

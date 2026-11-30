@@ -45,6 +45,12 @@ class PlaybackService : MediaSessionService() {
         // (the UI only holds a MediaController, which can't). Cleared in onDestroy, so no leak.
         @Volatile private var applySkipSilence: ((Boolean) -> Unit)? = null
         fun setSkipSilence(on: Boolean) { Settings.skipSilence = on; applySkipSilence?.invoke(on) }
+
+        // The ExoPlayer knows the video's frame rate (the UI's MediaController doesn't); the player screen
+        // reads it to switch the display to that rate. Cleared in onDestroy, so no leak.
+        @Volatile private var frameRateOf: (() -> Float)? = null
+        /** The playing video's frame rate in fps, or 0 when unknown. */
+        fun videoFrameRate(): Float = frameRateOf?.invoke()?.takeIf { it > 0f } ?: 0f
     }
 
     override fun onCreate() {
@@ -106,6 +112,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.skipSilenceEnabled = Settings.skipSilence
         applySkipSilence = { player.skipSilenceEnabled = it }
+        frameRateOf = { player.videoFormat?.frameRate ?: 0f }
         // Start every file in the languages picked last time (the track list in the player remembers them).
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
             Settings.preferredAudioLanguage.ifEmpty { null }?.let { setPreferredAudioLanguage(it) }
@@ -162,6 +169,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         running = false
         applySkipSilence = null
+        frameRateOf = null
         StreamCache.cancel()
         AudioFx.release()
         CastServer.stop()

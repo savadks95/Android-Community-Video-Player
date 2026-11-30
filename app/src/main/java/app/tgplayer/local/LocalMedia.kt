@@ -109,6 +109,10 @@ object LocalMedia {
         return LocalItem(f.path, f.nameWithoutExtension, kind, f.length(), f.lastModified())
     }
 
+    /** True if [path] is inside a user-excluded folder (hidden from the Videos/Music lists). */
+    fun isExcluded(path: String): Boolean =
+        app.tgplayer.data.Settings.excludedFolders.any { path.startsWith(it.trimEnd('/') + "/") }
+
     /** Every video on the phone (MediaStore), newest first, for the Video tab's grid. */
     suspend fun allVideos(context: Context): List<LocalItem> = withContext(Dispatchers.IO) {
         videos(context).sortedByDescending { it.modified }
@@ -125,7 +129,7 @@ object LocalMedia {
                     add(LocalItem(path, File(path).nameWithoutExtension, MediaKind.VIDEO, c.getLong(3), c.getLong(4) * 1000, c.getLong(2), contentUri = content))
                 }
             }
-        }.orEmpty().filter { File(it.path).exists() }
+        }.orEmpty().filter { File(it.path).exists() && !isExcluded(it.path) }
     }
 
     /** Folders whose audio is chat voice notes and recordings, not music (lower-case path fragments). */
@@ -161,6 +165,7 @@ object LocalMedia {
             buildList {
                 while (c.moveToNext()) {
                     val path = c.getString(0) ?: continue
+                    if (isExcluded(path)) continue
                     if (hideChatAudio && path.lowercase().let { p -> NOT_MUSIC_DIRS.any { it in p } }) continue
                     val artist = c.getString(2)?.takeIf { it != MediaStore.UNKNOWN_STRING }
                     val album = c.getString(6)?.takeIf { it.isNotBlank() }

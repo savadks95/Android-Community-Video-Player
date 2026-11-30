@@ -272,3 +272,25 @@ reuse the same helpers next; **folders / non-media files are out** (Android won'
 without all-files access, which Play restricts, or a per-folder SAF grant — see [[fdroid-readiness]] storage
 notes). `tails:` on `mediaDeleteRequest`: pre-Android-11 delete (Q recovery / legacy WRITE) not handled,
 `mediaDeleteNow` is a best-effort fallback. Compile-verified; not yet device-tested.
+
+## [2026-11-30] feature | auto frame-rate matching (Tier 2)
+Enthusiast polish from the feature research's high-impact tier: switch the display to the playing video's
+frame rate so 24/25/30 fps film stops juddering on a 60 Hz panel. One-call approach via
+`window.attributes.preferredRefreshRate` (WindowManager.LayoutParams, API 21+) in PlayerActivity.applyFrameRate(),
+applied on `onVideoSizeChanged` / `onMediaItemTransition` and when the toggle flips; 0 restores the system
+default. The video's fps comes from the ExoPlayer (`player.videoFormat?.frameRate`), which the UI's
+MediaController can't read — so PlaybackService exposes it through the same companion-bridge pattern as
+skip-silence (`frameRateOf` set in onCreate, `videoFrameRate()` reader, cleared in onDestroy → no leak).
+Off by default (progressive disclosure; a non-seamless switch flashes). Toggle in the player OptionsSheet
+("Match frame rate"), which now takes `host` to reach the Activity window; new `Settings.matchFrameRate`,
+`PlayerHost.matchFrameRate`/`setMatchFrameRate`. `tails:` on applyFrameRate: the system picks the nearest
+mode and may ignore it (60 Hz-only panels, user "force 60 Hz"); upgrade = per-mode `preferredDisplayModeId`
+or `Surface.setFrameRate` with CHANGE_FRAME_RATE_ALWAYS. Built + installed on the test phone (A142).
+
+Tier 2 ("high-impact bets") status after this: subtitle-styling panel ✅, night-mode DRC ✅, frame-rate
+matching ✅; HW/SW decoder toggle ❌ not feasible (no bundled software H.264/HEVC decoder — would need GPL
+FFmpeg video, conflicts with the LGPL/F-Droid goal, see [[licensing-patent-risk]]). Still open as real
+project-sized builds, not minimal (Media3 1.11.1 gives neither cheaply): **chapters** (no Player chapters
+API; needs container parsing — MP4 chpl/chapter-track + MKV Chapters) and **dual/secondary subtitles**
+(TextRenderer + DefaultTrackSelector render one text track; a second needs custom compositing). Left for
+the user to greenlight as dedicated work.
