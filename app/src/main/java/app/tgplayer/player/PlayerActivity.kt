@@ -150,6 +150,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         Telegram.start(this)
         Store.init(this)
         Settings.init(this)
+        Cinema.loadSaved()
         dropForeignExtras(intent)
         Cast.getSingletonInstance(this).initialize() // before the Cast button composes
         subtitleScaleState = Settings.subtitleScale

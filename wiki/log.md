@@ -294,3 +294,21 @@ project-sized builds, not minimal (Media3 1.11.1 gives neither cheaply): **chapt
 API; needs container parsing — MP4 chpl/chapter-track + MKV Chapters) and **dual/secondary subtitles**
 (TextRenderer + DefaultTrackSelector render one text track; a second needs custom compositing). Left for
 the user to greenlight as dedicated work.
+
+## [2026-11-30] feature | second theme + runtime theme switch
+
+Was dark-only "Cinema" (one `object Cinema` of `val Color`s). Added a second palette and a live
+switcher, modelled on the seats.movie ticket app the user liked: ink-black + one coral brand accent
+("Box office"). Refactor in `ui/Theme.kt`: colours now live in a `class Palette` (same field names);
+two instances `cinemaPalette` (velvet/amber, unchanged values) and `seatsPalette` (coral/black);
+`enum AppTheme(label, palette)` { CINEMA, SEATS }. `object Cinema` kept its name and all 14 members but
+each is now a getter over `var theme by mutableStateOf(AppTheme.CINEMA)` — so the ~280 `Cinema.X` call
+sites across 19 files are untouched, and swapping `theme` recomposes the whole app (every colour read is
+inside a @Composable). `CinemaTheme` builds the Material `darkColorScheme` from the live palette via
+`remember(palette)` (was a top-level `val colors`). Persisted as `Settings.theme` (int ordinal, 0=Cinema);
+`Cinema.loadSaved()` applied after `Settings.init` in MainActivity + PlayerActivity (PlaybackService has no
+UI, skipped). Switcher: "Appearance > Theme" in MoreScreen, reusing `PillTabs(AppTheme.entries, …)`.
+Typography (Montserrat ExtraBold) and shapes stay shared — they already fit both looks; theme = colours only.
+Accessibility: seats coral carries near-black ink (`OnAccent #2A0D06`, ~5.5:1) not white (white fails 4.5:1
+on small `PillTabs` labels), matching how Cinema already treats its bright AccentFill. compileDebugKotlin
+green; not yet run on device.

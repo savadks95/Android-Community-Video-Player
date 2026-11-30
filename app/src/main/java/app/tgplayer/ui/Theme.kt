@@ -11,6 +11,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -21,59 +25,134 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tgplayer.R
+import app.tgplayer.data.Settings
+
+/**
+ * One full dark colour set. Two exist ([AppTheme]); [Cinema] shows whichever is picked, so every call site stays
+ * `Cinema.X`. Derived shades ([Accent], [Focus]) are computed once per palette.
+ */
+class Palette(
+    /** The room / page background. */
+    val Stage: Color,
+    /** Raised panels, idle chips. */
+    val Panel: Color,
+    /** Tiles' empty frames, focused fields. */
+    val PanelHigh: Color,
+    /** Hairlines and tracks. */
+    val Line: Color,
+    /** The brand fill: progress, switches, the selected tab, the main button. Text on it is [OnAccent]. */
+    val AccentFill: Color,
+    /** The brand colour for text and icons on the dark background. */
+    val AccentText: Color,
+    /** Ink: text and icons on an [AccentFill] surface (kept above 4.5:1). */
+    val OnAccent: Color,
+    val Danger: Color,
+    val Text: Color,
+    val TextDim: Color,
+    /** Warm hero backdrop behind artwork. */
+    val AccentWarm: Brush,
+    /** Bottom scrim so titles stay readable over any thumbnail. */
+    val Scrim: Brush,
+) {
+    val Accent: Brush = SolidColor(AccentFill)
+    /** Ring around the focused or pressed item. */
+    val Focus: Color = AccentFill
+}
 
 /**
  * "Ambient cinema": a screening room. Velvet-violet dark (a video app is watched with the lights low), one warm
  * projector amber for whatever acts or is selected, and the video's own picture as the room's light (see
- * [AmbientGlow]). Dark only.
+ * [AmbientGlow]).
  */
-object Cinema {
-    /** Velvet: the room. */
-    val Stage = Color(0xFF14111D)
-    /** Seat: raised panels, idle chips. */
-    val Panel = Color(0xFF1D1929)
-    /** Balcony: tiles' empty frames, focused fields. */
-    val PanelHigh = Color(0xFF282339)
-    /** Seam: hairlines and tracks. */
-    val Line = Color(0xFF3A3450)
-    /** Projector amber: fills for progress, switches, the selected tab, the main button. Text on it is [OnAccent]. */
-    val AccentFill = Color(0xFFF4B740)
-    /** Marquee: amber for text and icons on the dark room. */
-    val AccentText = Color(0xFFFFD27A)
-    /** Ink: text and icons on an [AccentFill] surface (about 10:1). */
-    val OnAccent = Color(0xFF1B1405)
-    val Danger = Color(0xFFFF6B6B)
-    val Text = Color(0xFFF3EFF8)
-    val TextDim = Color(0xFFA69FBA)
-    /** Ring around the focused or pressed item. */
-    val Focus = AccentFill
+private val cinemaPalette = Palette(
+    Stage = Color(0xFF14111D),
+    Panel = Color(0xFF1D1929),
+    PanelHigh = Color(0xFF282339),
+    Line = Color(0xFF3A3450),
+    AccentFill = Color(0xFFF4B740),
+    AccentText = Color(0xFFFFD27A),
+    OnAccent = Color(0xFF1B1405),
+    Danger = Color(0xFFFF6B6B),
+    Text = Color(0xFFF3EFF8),
+    TextDim = Color(0xFFA69FBA),
+    AccentWarm = Brush.linearGradient(listOf(Color(0xFF4A3466), Color(0xFF2A2140))),
+    Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD90A0810)),
+)
 
-    val Accent: Brush = SolidColor(AccentFill)
-    val AccentWarm = Brush.linearGradient(listOf(Color(0xFF4A3466), Color(0xFF2A2140)))
-    /** Bottom scrim so titles stay readable over any thumbnail. */
-    val Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD90A0810))
+/**
+ * "Box office": ink black with one confident coral, after the seats.movie booking app. Flat near-black, a salmon-red
+ * brand accent for buttons and the selected tab, and a cool grey for secondary text. Coral carries near-black ink
+ * (about 5.5:1) rather than white, which fails on small labels.
+ */
+private val seatsPalette = Palette(
+    Stage = Color(0xFF0A0A0B),
+    Panel = Color(0xFF17171A),
+    PanelHigh = Color(0xFF232327),
+    Line = Color(0xFF2E2E34),
+    AccentFill = Color(0xFFFB5C48),
+    AccentText = Color(0xFFFF7A6B),
+    OnAccent = Color(0xFF2A0D06),
+    Danger = Color(0xFFFF5A4D),
+    Text = Color(0xFFF4F4F5),
+    TextDim = Color(0xFF9A9AA2),
+    AccentWarm = Brush.linearGradient(listOf(Color(0xFF3A1712), Color(0xFF160A08))),
+    Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6050506)),
+)
+
+/** The themes the user can pick ([Settings.theme] stores the ordinal). */
+enum class AppTheme(val label: String, internal val palette: Palette) {
+    CINEMA("Cinema", cinemaPalette),
+    SEATS("Box office", seatsPalette),
 }
 
-private val colors = darkColorScheme(
-    primary = Cinema.AccentFill,
-    onPrimary = Cinema.OnAccent,
-    secondary = Cinema.AccentText,
+/** The live colour set. Backed by [theme] state so swapping it recomposes the whole app. Every field stays `Cinema.X`. */
+object Cinema {
+    var theme by mutableStateOf(AppTheme.CINEMA)
+        private set
+
+    /** Swap the whole app's colours (caller persists via [Settings.theme]). */
+    fun switch(t: AppTheme) { theme = t }
+
+    /** Load the saved choice. Call once after `Settings.init`, before the first `CinemaTheme`. */
+    fun loadSaved() { theme = AppTheme.entries.getOrElse(Settings.theme) { AppTheme.CINEMA } }
+
+    private val p get() = theme.palette
+    val Stage get() = p.Stage
+    val Panel get() = p.Panel
+    val PanelHigh get() = p.PanelHigh
+    val Line get() = p.Line
+    val AccentFill get() = p.AccentFill
+    val AccentText get() = p.AccentText
+    val OnAccent get() = p.OnAccent
+    val Danger get() = p.Danger
+    val Text get() = p.Text
+    val TextDim get() = p.TextDim
+    val Focus get() = p.Focus
+    val Accent get() = p.Accent
+    val AccentWarm get() = p.AccentWarm
+    val Scrim get() = p.Scrim
+}
+
+private fun schemeFor(p: Palette) = darkColorScheme(
+    primary = p.AccentFill,
+    onPrimary = p.OnAccent,
+    secondary = p.AccentText,
     onSecondary = Color.Black,
-    tertiary = Cinema.Danger,
-    background = Cinema.Stage,
-    onBackground = Cinema.Text,
-    surface = Cinema.Stage,
-    onSurface = Cinema.Text,
-    surfaceVariant = Cinema.PanelHigh,
-    onSurfaceVariant = Cinema.TextDim,
-    surfaceContainerLowest = Cinema.Stage,
-    surfaceContainerLow = Cinema.Panel,
-    surfaceContainer = Cinema.Panel,
-    surfaceContainerHigh = Cinema.PanelHigh,
-    surfaceContainerHighest = Cinema.PanelHigh,
-    outline = Cinema.Line,
-    outlineVariant = Cinema.Line,
-    error = Cinema.Danger,
+    tertiary = p.Danger,
+    background = p.Stage,
+    onBackground = p.Text,
+    surface = p.Stage,
+    onSurface = p.Text,
+    surfaceVariant = p.PanelHigh,
+    onSurfaceVariant = p.TextDim,
+    surfaceContainerLowest = p.Stage,
+    surfaceContainerLow = p.Panel,
+    surfaceContainer = p.Panel,
+    surfaceContainerHigh = p.PanelHigh,
+    surfaceContainerHighest = p.PanelHigh,
+    outline = p.Line,
+    outlineVariant = p.Line,
+    error = p.Danger,
 )
 
 /** Montserrat (OFL): a wide geometric sans that holds up as heavy title-card type and as small labels. */
@@ -120,11 +199,14 @@ private val shapes = Shapes(
 )
 
 @Composable
-fun CinemaTheme(content: @Composable () -> Unit) =
+fun CinemaTheme(content: @Composable () -> Unit) {
+    val palette = Cinema.theme.palette
+    val colors = remember(palette) { schemeFor(palette) }
     MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes) {
         // No root Surface in this app, so set the default text/icon colour here.
         CompositionLocalProvider(LocalContentColor provides Cinema.Text, content = content)
     }
+}
 
 /**
  * Edge-to-edge with light status/navigation bar icons. The app is always dark, but the default

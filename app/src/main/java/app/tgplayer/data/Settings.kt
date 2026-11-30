@@ -11,6 +11,8 @@ object Settings {
         if (!::prefs.isInitialized) prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
     }
 
+    /** App colour theme, as an [app.tgplayer.ui.AppTheme] ordinal (0 = Cinema). */
+    var theme by int("theme", 0)
     /** Streaming cache limit (Telegram + network links), in GB. */
     var cacheLimitGb by int("cache_limit_gb", 5)
     /** Download a network file to disk ahead of playback, so it keeps buffering while paused. */

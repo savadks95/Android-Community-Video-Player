@@ -64,6 +64,23 @@ fun MoreScreen(modifier: Modifier = Modifier) {
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
         item { BrandHeader("More", "Settings and storage") }
 
+        item { Group("Appearance") }
+        item {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text("Theme", style = MaterialTheme.typography.titleSmall)
+                Text("Cinema is velvet and amber; Box office is ink black and coral.", style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
+                Spacer(Modifier.height(10.dp))
+                var theme by remember { mutableStateOf(Cinema.theme) }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    PillTabs(AppTheme.entries, theme, { it.label }, {
+                        theme = it
+                        Cinema.switch(it)
+                        Settings.theme = it.ordinal
+                    })
+                }
+            }
+        }
+
         item { Group("Playback") }
         item { Toggle("Resume where you left off", "Local files and links start from the last position", Settings::resume) }
         item { Toggle("Play next file automatically", "When a file ends, play the next one in the folder. Applies the next time the player starts.", Settings::autoPlayNext) }

@@ -14,6 +14,7 @@ import app.tgplayer.data.Settings
 import app.tgplayer.data.Store
 import app.tgplayer.ui.AppEvents
 import app.tgplayer.ui.AppShell
+import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.CinemaTheme
 import app.tgplayer.ui.LaunchIntro
 
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
         enableCinemaEdgeToEdge()
         Store.init(this)
         Settings.init(this)
+        Cinema.loadSaved()
         MediaLibrary.init(this)
         MediaLibrary.load() // rescans in the background when the last scan is over an hour old
         // Telegram (TDLib) starts only when the user opens Telegram from Browse.
