@@ -245,3 +245,30 @@ new `fileUriPresent(uri)` in LocalMedia.kt (keeps non-`file://` network links, d
 paths via `File(path).exists()`, matching `LocalMedia.videos()`), applied in `VideoTab` off the main
 thread (sequence + take(15)). Test: `FileUriPresentTest` (3 cases). Telegram "Continue watching"
 (progress table) and the Library shelf were already correct, so unchanged.
+
+## [2026-11-30] debt | MediaSession leaks mediaId (=URL) to trusted controllers (P4 privacy)
+Reported by a tester: another app can read the playing item's URL + playlist/source name via the media
+controller. Confirmed: every MediaItem sets `mediaId = uriString` (PlayerActivity buildItem), and the
+mediaId is shared with controllers. `onGetSession` (PlaybackService.kt) already limits this to the app
+itself + "trusted" controllers (system, MEDIA_CONTENT_CONTROL, or notification-access apps), so it is
+NOT readable by arbitrary apps. No credential leak [verified]: network-drive URLs are
+`smb://host/share/path` with credentials in app-private prefs, not the URL; API keys not exposed.
+Leak is limited to file path / host / Telegram ids + title/source metadata → genuinely P4. Deferred
+(deliberate): fixing means decoupling mediaId from the URL, which ripples into the history/resume
+keying just reworked on 2026-11-30 — not worth the risk now. Marked with a `tails:` note at the
+mediaId site (PlayerActivity buildItem); upgrade path = opaque mediaId + key history on
+`localConfiguration.uri`. [[fdroid-readiness]] unrelated; no page change needed.
+
+## [2026-11-30] feature | multi-select + delete in the Video tab
+Testers wanted to select and delete files from the player. Added multi-select + delete to the Video
+grid (LocalScreens VideoTab): long-press a tile → selection mode (checkmarks, a SelectionBar with count /
+Cancel / Delete; Back exits). Delete goes through Android's own one-tap confirm dialog via
+`MediaStore.createDeleteRequest` — no new permission, Play-safe (works under the app's READ_MEDIA_* +
+scoped storage). New: `LocalItem.contentUri` (MediaStore `content://` id, captured in `LocalMedia.videos()`),
+and top-level `mediaDeleteRequest()` / `mediaDeleteNow()` in LocalMedia.kt. After a confirmed delete the
+grid re-queries (a `refresh` key) and the row is gone; deleted files also drop out of Continue watching
+(the 2026-11-30 `fileUriPresent` filter). Scope limits (deliberate): **videos only** for now — Music can
+reuse the same helpers next; **folders / non-media files are out** (Android won't allow deleting them
+without all-files access, which Play restricts, or a per-folder SAF grant — see [[fdroid-readiness]] storage
+notes). `tails:` on `mediaDeleteRequest`: pre-Android-11 delete (Q recovery / legacy WRITE) not handled,
+`mediaDeleteNow` is a best-effort fallback. Compile-verified; not yet device-tested.

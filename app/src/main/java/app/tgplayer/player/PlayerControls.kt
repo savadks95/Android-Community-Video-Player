@@ -104,6 +104,7 @@ import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.PillTabs
 import app.tgplayer.ui.formatDuration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -207,14 +208,26 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                 if (locked) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    var mode = 0 // 1 seek, 2 brightness, 3 volume, 4 pinch
+                    var mode = 0 // 1 seek, 2 brightness, 3 volume, 4 pinch, 5 hold-to-speed
                     var zoom = 1f
                     val start = player.currentPosition
                     val total = max(player.duration, 0)
+                    var priorSpeed = 0f // >0 once hold-to-speed engages, so release can restore it
+                    var lastSeek = 0L // throttles live-scrub seeks while swiping
                     while (true) {
-                        val event = awaitPointerEvent()
+                        // Finger held still ~350 ms → temporary fast-forward (YouTube-style), restored on release.
+                        val event = if (mode == 0) withTimeoutOrNull(350) { awaitPointerEvent() } else awaitPointerEvent()
+                        if (event == null) {
+                            mode = 5
+                            priorSpeed = player.playbackParameters.speed
+                            val fast = maxOf(2f, priorSpeed)
+                            player.setPlaybackSpeed(fast)
+                            feedback = "${fast.toString().removeSuffix(".0")}× ⏩"
+                            continue
+                        }
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
+                        if (mode == 5) { event.changes.forEach { it.consume() }; continue }
                         if (pressed.size >= 2) {
                             mode = 4
                             zoom *= event.calculateZoom()
@@ -236,6 +249,8 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                                 val target = (start + delta).coerceIn(0, if (total > 0) total else Long.MAX_VALUE)
                                 seekPreview = target
                                 feedback = "${if (delta >= 0) "+" else "−"}${formatDuration((abs(delta) / 1000).toInt())}\n${formatDuration((target / 1000).toInt())}"
+                                // Live-scrub: move the video as you swipe, not only on release (throttled; ExoPlayer coalesces).
+                                System.currentTimeMillis().let { if (it - lastSeek > 60) { player.seekTo(target); lastSeek = it } }
                             }
                             2 -> feedback = "Brightness ${(host.adjustBrightness(-change.positionChange().y / size.height) * 100).toInt()}%"
                             3 -> feedback = "Volume ${(host.adjustVolume(-change.positionChange().y / size.height) * 100).toInt()}%"
@@ -248,6 +263,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                             zoom > 1.12f -> { host.setResize(AspectRatioFrameLayout.RESIZE_MODE_ZOOM); feedback = "Zoom" }
                             zoom < 0.9f -> { host.setResize(AspectRatioFrameLayout.RESIZE_MODE_FIT); feedback = "Fit" }
                         }
+                        5 -> { if (priorSpeed > 0f) player.setPlaybackSpeed(priorSpeed); feedback = null }
                     }
                 }
             },
@@ -384,6 +400,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
 @Composable
 internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
+    var lastSeek by remember { mutableStateOf(0L) }
     val max = duration.coerceAtLeast(1).toFloat()
     val state = remember(max) { SliderState(0f, 0, 0f..max) }
     LaunchedEffect(position, preview, max) {
@@ -400,7 +417,12 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
         val interaction = remember { MutableInteractionSource() }
         Slider(
             state = state,
-            onValueChange = { dragging = true; state.value = it },
+            onValueChange = {
+                dragging = true
+                state.value = it
+                // Live-scrub: move the video, not just the thumb (throttled so streaming seeks don't flood).
+                System.currentTimeMillis().let { now -> if (now - lastSeek > 60) { onSeek(it.toLong()); lastSeek = now } }
+            },
             onValueChangeFinished = { onSeek(state.value.toLong()); dragging = false },
             colors = colors,
             interactionSource = interaction,
@@ -463,6 +485,29 @@ internal fun TracksSheet(player: Player, host: PlayerHost) {
             SheetTitle("Subtitle size")
             var scale by remember { mutableFloatStateOf(host.subtitleScale) }
             ChoiceRow(listOf(0.04f to "Small", 0.0533f to "Normal", 0.07f to "Large", 0.09f to "Huge"), scale) { scale = it; host.setSubtitleScale(it) }
+
+            SheetTitle("Subtitle colour")
+            var subColor by remember { mutableStateOf(host.subtitleColor) }
+            ChoiceRow(
+                listOf(
+                    android.graphics.Color.WHITE to "White", android.graphics.Color.YELLOW to "Yellow",
+                    0xFF4FC3F7.toInt() to "Blue", 0xFF81C784.toInt() to "Green",
+                ),
+                subColor,
+            ) { subColor = it; host.setSubtitleColor(it) }
+
+            SheetTitle("Subtitle edge")
+            var subEdge by remember { mutableStateOf(host.subtitleEdge) }
+            ChoiceRow(listOf(0 to "Outline", 1 to "Shadow", 2 to "None"), subEdge) { subEdge = it; host.setSubtitleEdge(it) }
+
+            var subBox by remember { mutableStateOf(host.subtitleBox) }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Background box", style = MaterialTheme.typography.titleSmall)
+                    Dim("A dark box behind the text")
+                }
+                Switch(subBox, { subBox = it; host.setSubtitleBox(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+            }
         }
     }
 }
@@ -507,6 +552,7 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, openEqualizer:
     var ab by remember { mutableStateOf(timers.abLabel()) }
     var boost by remember { mutableStateOf(AudioFx.boostMb) }
     var background by remember { mutableStateOf(Settings.backgroundVideo) }
+    var skipSilence by remember { mutableStateOf(Settings.skipSilence) }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
         SheetTitle("Playback speed")
         ChoiceRow(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f).map { it to "${it.toString().removeSuffix(".0")}×" }, speed) { speed = it; player.setPlaybackSpeed(it) }
@@ -536,6 +582,14 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, openEqualizer:
                 Dim("Keep video sound playing after leaving the player")
             }
             Switch(background, { background = it; Settings.backgroundVideo = it }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Skip silence", style = MaterialTheme.typography.titleSmall)
+                Dim("Shorten silent stretches in the audio")
+            }
+            Switch(skipSilence, { skipSilence = it; PlaybackService.setSkipSilence(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
         }
 
         SheetTitle("Media info")

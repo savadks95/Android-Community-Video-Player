@@ -1,7 +1,9 @@
 package app.tgplayer.local
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
+import android.content.IntentSender
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -26,6 +28,22 @@ fun fileUriPresent(uri: String): Boolean = runCatching {
     if (u.scheme != "file") true else u.path?.let { File(it).exists() } ?: true
 }.getOrDefault(true)
 
+/**
+ * Android 11+: a one-tap system delete-confirm request for [uris] (MediaStore `content://` items). Nothing is
+ * deleted until the user approves the dialog the caller launches. Returns null on older Android.
+ * tails: the pre-11 path (Q `RecoverableSecurityException` / legacy `WRITE_EXTERNAL_STORAGE`) isn't handled —
+ * [mediaDeleteNow] is a best-effort fallback there. Realistic base is 11+ (targetSdk 37). Upgrade: add the Q flow.
+ */
+fun mediaDeleteRequest(context: Context, uris: List<Uri>): IntentSender? =
+    if (Build.VERSION.SDK_INT >= 30 && uris.isNotEmpty())
+        MediaStore.createDeleteRequest(context.contentResolver, uris).intentSender
+    else null
+
+/** Best-effort direct delete for pre-Android-11; returns how many MediaStore rows were removed. */
+suspend fun mediaDeleteNow(context: Context, uris: List<Uri>): Int = withContext(Dispatchers.IO) {
+    uris.count { runCatching { context.contentResolver.delete(it, null, null) > 0 }.getOrDefault(false) }
+}
+
 /** A playable file on the phone. [uri] is a file:// URI, which the player and history key on. */
 data class LocalItem(
     val path: String,
@@ -38,6 +56,8 @@ data class LocalItem(
     val album: String? = null,
     val albumId: Long = 0,
     val track: Int = 0,
+    /** MediaStore `content://` id, set for library items (video/music); null for folder-browser files. Used to delete. */
+    val contentUri: String? = null,
 ) {
     val uri: String get() = Uri.fromFile(File(path)).toString()
 }
@@ -96,12 +116,13 @@ object LocalMedia {
 
     @Suppress("DEPRECATION") // DATA is still filled in, and media files at those paths are readable with the media permissions
     private fun videos(context: Context): List<LocalItem> {
-        val cols = arrayOf(MediaStore.Video.Media.DATA, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.DATE_MODIFIED)
+        val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DATA, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.DATE_MODIFIED)
         return context.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, null)?.use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    val path = c.getString(0) ?: continue
-                    add(LocalItem(path, File(path).nameWithoutExtension, MediaKind.VIDEO, c.getLong(2), c.getLong(3) * 1000, c.getLong(1)))
+                    val path = c.getString(1) ?: continue
+                    val content = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(0)).toString()
+                    add(LocalItem(path, File(path).nameWithoutExtension, MediaKind.VIDEO, c.getLong(3), c.getLong(4) * 1000, c.getLong(2), contentUri = content))
                 }
             }
         }.orEmpty().filter { File(it.path).exists() }

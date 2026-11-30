@@ -40,6 +40,11 @@ class PlaybackService : MediaSessionService() {
     companion object {
         /** True while the service is alive, so the UI's mini player connects only to a player that exists. */
         @Volatile var running = false
+
+        // Set by the live service so the player screen can toggle silence-skipping on the real ExoPlayer
+        // (the UI only holds a MediaController, which can't). Cleared in onDestroy, so no leak.
+        @Volatile private var applySkipSilence: ((Boolean) -> Unit)? = null
+        fun setSkipSilence(on: Boolean) { Settings.skipSilence = on; applySkipSilence?.invoke(on) }
     }
 
     override fun onCreate() {
@@ -99,6 +104,8 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(10_000)
             .setPauseAtEndOfMediaItems(!Settings.autoPlayNext)
             .build()
+        player.skipSilenceEnabled = Settings.skipSilence
+        applySkipSilence = { player.skipSilenceEnabled = it }
         // Start every file in the languages picked last time (the track list in the player remembers them).
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
             Settings.preferredAudioLanguage.ifEmpty { null }?.let { setPreferredAudioLanguage(it) }
@@ -154,6 +161,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         running = false
+        applySkipSilence = null
         StreamCache.cancel()
         AudioFx.release()
         CastServer.stop()

@@ -28,8 +28,16 @@ object Settings {
     var hideChatAudio by bool("hide_chat_audio", true)
     /** Use FFmpeg before the phone's own audio decoders (applies the next time playback starts fresh). */
     var preferFfmpeg by bool("prefer_ffmpeg", false)
+    /** Shorten silent stretches in the audio (ExoPlayer silence-skipping). */
+    var skipSilence by bool("skip_silence", false)
     /** Subtitle text size as a fraction of video height (SubtitleView fractional size). */
     var subtitleScale by float("subtitle_scale", 0.0533f)
+    /** Subtitle text colour (ARGB). */
+    var subtitleColor by int("subtitle_color", android.graphics.Color.WHITE)
+    /** Draw a translucent box behind subtitles. */
+    var subtitleBox by bool("subtitle_box", false)
+    /** Subtitle edge: 0 outline, 1 drop shadow, 2 none. */
+    var subtitleEdge by int("subtitle_edge", 0)
     /** Look up a subtitle on OpenSubtitles.com when a video has none built in or beside it. */
     var findSubtitlesOnline by bool("find_subtitles_online", true)
     /** Equalizer ([app.tgplayer.player.AudioFx]): on/off, band gains in dB as "g1,g2,…", preamp in dB. */

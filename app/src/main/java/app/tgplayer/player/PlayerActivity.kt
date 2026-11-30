@@ -129,6 +129,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private val unshiftedSubs = HashMap<String, List<ExoItem.SubtitleConfiguration>>()
     private var resizeModeState by mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
     private var subtitleScaleState by mutableFloatStateOf(0.0533f)
+    private var subtitleStyleState by mutableIntStateOf(0) // bumps on colour/box/edge change, to re-apply the caption style
     private var downloadedState by mutableStateOf<Float?>(null)
     /** The Telegram message now playing (a chat's video, or a Telegram file in the Library), for Telegram's video ads. */
     private var adRef by mutableStateOf<Ref?>(null)
@@ -284,6 +285,11 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             }
         }
         return ExoItem.Builder()
+            // tails: mediaId is the raw URL so history / "Continue watching" can key on it (Store, LocalScreens,
+            // saveHistory/saveProgress all use currentMediaItem.mediaId). Ceiling (P4 privacy): trusted /
+            // notification-access MediaControllers read this mediaId, so the file path / host / Telegram ids of
+            // what's playing leak (no credentials — those live in prefs, not the URL; localConfiguration.uri is
+            // not sent to controllers). Upgrade path: make mediaId opaque and key history on localConfiguration.uri.
             .setMediaId(uriString)
             .setUri(playUri)
             .setSubtitleConfigurations(subs)
@@ -393,12 +399,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         subtitleView?.apply {
                             setApplyEmbeddedStyles(true)
-                            setStyle(
-                                CaptionStyleCompat(
-                                    android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
-                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null,
-                                ),
-                            )
+                            setStyle(captionStyle())
                         }
                     }
                 },
@@ -406,6 +407,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
                     view.player = p
                     view.resizeMode = resizeModeState
                     view.subtitleView?.setFractionalTextSize(subtitleScaleState)
+                    subtitleStyleState // read so the style re-applies when it changes
+                    view.subtitleView?.setStyle(captionStyle())
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -451,6 +454,9 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     override val subtitle get() = currentSubtitle
     override val resizeMode get() = resizeModeState
     override val subtitleScale get() = subtitleScaleState
+    override val subtitleColor get() = Settings.subtitleColor
+    override val subtitleBox get() = Settings.subtitleBox
+    override val subtitleEdge get() = Settings.subtitleEdge
     override val downloadedFraction get() = downloadedState
 
     override fun close() = finish()
@@ -463,6 +469,23 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         subtitleScaleState = scale
         Settings.subtitleScale = scale
     }
+
+    override fun setSubtitleColor(color: Int) { Settings.subtitleColor = color; subtitleStyleState++ }
+    override fun setSubtitleBox(on: Boolean) { Settings.subtitleBox = on; subtitleStyleState++ }
+    override fun setSubtitleEdge(edge: Int) { Settings.subtitleEdge = edge; subtitleStyleState++ }
+
+    /** The caption style the [PlayerView] applies, built from the user's subtitle-style settings. */
+    private fun captionStyle() = CaptionStyleCompat(
+        Settings.subtitleColor,
+        if (Settings.subtitleBox) 0xB3000000.toInt() else android.graphics.Color.TRANSPARENT,
+        android.graphics.Color.TRANSPARENT,
+        when (Settings.subtitleEdge) {
+            1 -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+            2 -> CaptionStyleCompat.EDGE_TYPE_NONE
+            else -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+        },
+        android.graphics.Color.BLACK, null,
+    )
 
     override fun pickSubtitleFile() = pickSubtitle.launch(arrayOf("*/*"))
 
@@ -735,11 +758,17 @@ interface PlayerHost {
     val subtitle: String
     val resizeMode: Int
     val subtitleScale: Float
+    val subtitleColor: Int
+    val subtitleBox: Boolean
+    val subtitleEdge: Int
     /** Telegram/link download progress (0..1), or null when not applicable. */
     val downloadedFraction: Float?
     fun close()
     fun setResize(mode: Int)
     fun setSubtitleScale(scale: Float)
+    fun setSubtitleColor(color: Int)
+    fun setSubtitleBox(on: Boolean)
+    fun setSubtitleEdge(edge: Int)
     fun pickSubtitleFile()
     /** Current subtitle timing shift in ms (positive = later). */
     val subtitleDelayMs: Long

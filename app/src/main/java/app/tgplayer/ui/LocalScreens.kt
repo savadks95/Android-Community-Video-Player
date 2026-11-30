@@ -2,7 +2,17 @@ package app.tgplayer.ui
 
 import android.content.Context
 import android.net.Uri
+import android.app.Activity
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.runtime.mutableIntStateOf
+import app.tgplayer.local.mediaDeleteNow
+import app.tgplayer.local.mediaDeleteRequest
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -161,7 +171,10 @@ fun VideoTab(modifier: Modifier = Modifier) {
     // Enough history to mark progress on any recently played tile, not just the hero's few.
     val history by produceState(emptyList<Store.HistoryEntry>(), resumes, storeVersion) { value = Store.recentHistory(2_000) }
     val progress = remember(history) { history.associate { it.uri to it.fraction } }
-    val videos by produceState<List<LocalItem>?>(null, resumes, access) {
+    // Tiles long-pressed for deletion (by file path); [refresh] re-queries the grid after a delete.
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val videos by produceState<List<LocalItem>?>(null, resumes, access, refresh) {
         value = if (access) runCatching { LocalMedia.allVideos(context) }.getOrDefault(emptyList()) else emptyList()
     }
     // Drop entries whose file was deleted since (the history row isn't pruned on delete); sequence +
@@ -190,13 +203,31 @@ fun VideoTab(modifier: Modifier = Modifier) {
         val q = query.trim()
         if (q.isEmpty()) videos else videos?.filter { it.title.contains(q, ignoreCase = true) }
     }
+    val selectionMode = selection.isNotEmpty()
+    val scope = rememberCoroutineScope()
+    // Android confirms the delete itself (one system dialog); nothing is removed until the user agrees.
+    val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) { selection = emptySet(); refresh++ }
+    }
+    fun deleteSelected() {
+        val uris = videos.orEmpty().filter { it.path in selection }.mapNotNull { it.contentUri?.let(Uri::parse) }
+        if (uris.isEmpty()) { selection = emptySet(); return }
+        val sender = mediaDeleteRequest(context, uris)
+        if (sender != null) deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+        else scope.launch {
+            if (mediaDeleteNow(context, uris) > 0) { selection = emptySet(); refresh++ }
+            else Toast.makeText(context, "Deleting needs Android 11 or newer.", Toast.LENGTH_SHORT).show()
+        }
+    }
+    BackHandler(selectionMode) { selection = emptySet() }
 
     LazyVerticalGrid(
         GridCells.Adaptive(110.dp), modifier, contentPadding = bottomPad,
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "hero", span = full) {
-            if (continuing.isNotEmpty()) VideoHero(continuing, videos.orEmpty(), art)
+            if (selectionMode) SelectionBar(selection.size, onDelete = ::deleteSelected, onCancel = { selection = emptySet() })
+            else if (continuing.isNotEmpty()) VideoHero(continuing, videos.orEmpty(), art)
             else BrandHeader("Videos", "Every video on this phone, newest first")
         }
         val list = videos
@@ -218,12 +249,21 @@ fun VideoTab(modifier: Modifier = Modifier) {
                 }
                 if (matches.isEmpty()) item(key = "none", span = full) { EmptyState("No matches", "No video title contains “${query.trim()}”.") }
                 gridItems(matches, key = { it.path }) { v ->
-                    VideoTile(v, art[v.uri]?.poster, progress[v.uri], v.uri == framed) {
-                        selected = v.uri
-                        // Plays on through the rest of its folder, like opening it from the folder did.
-                        val folder = list.filter { File(it.path).parent == File(v.path).parent }.sortedBy { it.title.lowercase() }
-                        context.play(folder, folder.indexOf(v))
-                    }
+                    VideoTile(
+                        v, art[v.uri]?.poster, progress[v.uri], v.uri == framed,
+                        checked = v.path in selection, selectionMode = selectionMode,
+                        onClick = {
+                            if (selectionMode) {
+                                selection = if (v.path in selection) selection - v.path else selection + v.path
+                            } else {
+                                selected = v.uri
+                                // Plays on through the rest of its folder, like opening it from the folder did.
+                                val folder = list.filter { File(it.path).parent == File(v.path).parent }.sortedBy { it.title.lowercase() }
+                                context.play(folder, folder.indexOf(v))
+                            }
+                        },
+                        onLongClick = { selection = selection + v.path },
+                    )
                 }
             }
         }
@@ -236,14 +276,26 @@ fun VideoTab(modifier: Modifier = Modifier) {
  * on the left and length on the right.
  */
 @Composable
-private fun VideoTile(item: LocalItem, poster: String?, progress: Float?, framed: Boolean, onClick: () -> Unit) {
-    Column(Modifier.pressRing(onClick).padding(1.dp)) {
+private fun VideoTile(
+    item: LocalItem, poster: String?, progress: Float?, framed: Boolean,
+    checked: Boolean, selectionMode: Boolean, onClick: () -> Unit, onLongClick: () -> Unit,
+) {
+    Column(Modifier.pressRing(onClick, onLongClick).padding(1.dp)) {
         Box(Modifier.focusRing(framed)) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(Cinema.PanelHigh)) {
                 WebImage(Tmdb.image(poster, "w342"), Modifier.fillMaxSize()) {
                     LocalThumb(item.path, item.kind, Modifier.fillMaxSize()) { GradientPlaceholder(item.title, item.kind) }
                 }
                 ProgressBar(progress, Modifier.align(Alignment.BottomStart))
+                if (selectionMode) {
+                    Box(Modifier.fillMaxSize().background(if (checked) Cinema.AccentFill.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)))
+                    Icon(
+                        if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        if (checked) "Selected" else "Not selected",
+                        Modifier.align(Alignment.TopEnd).padding(4.dp),
+                        tint = if (checked) Cinema.OnAccent else Color.White,
+                    )
+                }
             }
         }
         Column(Modifier.padding(horizontal = 3.dp)) {
@@ -255,6 +307,23 @@ private fun VideoTile(item: LocalItem, poster: String?, progress: Float?, framed
                     Text(formatDuration((item.durationMs / 1000).toInt()), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+/** The Video tab's action bar while tiles are selected for deletion. */
+@Composable
+private fun SelectionBar(count: Int, onDelete: () -> Unit, onCancel: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$count selected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onDelete, enabled = count > 0) {
+            Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = Cinema.Danger)
+            Spacer(Modifier.width(4.dp))
+            Text("Delete", color = Cinema.Danger)
         }
     }
 }
