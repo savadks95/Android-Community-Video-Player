@@ -30,7 +30,7 @@
 # consumer rules for them don't apply). libffmpegJNI.so / libdav1dJNI.so look up these classes,
 # their native methods and Java callbacks (growOutputBuffer, releaseInputBuffer) and the buffer
 # fields/methods they fill (data, width, yuvStrides, initForYuvFrame, ...) by name in JNI_OnLoad.
-# Without this R8 strips them and FFmpeg audio (Dolby/DTS/TrueHD) and AV1 video fail in release.
+# Without this R8 strips them and FFmpeg audio (AC-3/E-AC-3) and AV1 video fail in release.
 # tails: broad keep, ceiling = a few KB of unshrunk decoder code. Narrow to the JNI-named members
 # only if size matters; check app/build/outputs/mapping/release/usage.txt after.
 -keep class androidx.media3.decoder.ffmpeg.** { *; }

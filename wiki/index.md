@@ -33,7 +33,7 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
 - [[security]] — attack-surface review: what's verified sound, what was fixed, what's open
   (release signing key).
 - [[licensing-patent-risk]] — patent-pool audio decoders in the bundled FFmpeg
-  (Dolby/DTS/TrueHD/AAC), FFmpeg LGPL-vs-GPL to confirm, attribution, Telegram ToS.
+  (AC-3/E-AC-3 kept; dca/truehd/mlp + AAC dropped), FFmpeg LGPL, attribution, Telegram ToS.
 
 ## Related (project memory)
 

@@ -77,7 +77,7 @@ change between sessions, so the app re-fetches the message when it plays.
   the first task in milestone 1.]*
 - **This PC:** JDK 25 and `adb` are installed, but **no Android SDK / Android Studio**, so
   milestone 0 has to come first.
-- **Formats:** ExoPlayer plays MP4/MKV/WebM with H.264/H.265/VP9, but HEVC/AC3/DTS depend on the
+- **Formats:** ExoPlayer plays MP4/MKV/WebM with H.264/H.265/VP9, but HEVC/AC-3 depend on the
   phone's hardware decoders. Some files may need the FFmpeg extension (milestone 6).
 - **Telegram flood limits:** list media in pages (50–100 messages per call), never a whole channel at once.
 

@@ -532,11 +532,11 @@ The app version, the playback components it's built on (TDLib, Media3, FFmpeg), 
 
 **AV1** plays on every phone: TG Player uses the phone's AV1 decoder when it has one, and its own built-in **dav1d** decoder when it doesn't (common on Android 8 and 9). The built-in decoder runs on the processor, so very high resolutions may stutter on slower phones.
 
-**Audio** uses the phone's decoders and, when those can't play a track, TG Player's built-in FFmpeg decoders. This covers the cinema formats phones often can't play:
-- Dolby Digital (AC3) and Dolby Digital Plus (E-AC3);
-- DTS;
-- Dolby TrueHD;
-- plus AAC, MP3, FLAC, Opus, Vorbis, ALAC and PCM.
+**Audio** uses the phone's decoders and, when those can't play a track, TG Player's built-in FFmpeg decoders. This covers formats phones often can't play:
+- AC-3 and Enhanced AC-3 (E-AC-3);
+- plus MP3, FLAC, Opus, Vorbis, ALAC and PCM.
+
+Some other surround formats are **not** bundled (their formats are still patented), so they play only on phones whose own decoders support them.
 
 Being on the list doesn't guarantee a file plays: an unusual codec inside a familiar container may still need the phone's support. WMV and WMA files in particular may not play.
 
@@ -584,5 +584,5 @@ Being on the list doesn't guarantee a file plays: an unusual codec inside a fami
   - Windows Media (WMV, WMA): the app says so when you open one.
   - Old MPEG-1 `.mpg` files (Video CD era); MPEG-2 `.mpg` from DVDs and TV recorders plays.
   - RealMedia (`.rm`, `.rmvb`), Theora (`.ogv`), raw `.dts` files, and old Flash `.flv` that isn't H.264.
-  - Codecs this phone has no decoder for, such as VC-1, H.266 or Dolby Vision profile 5.
+  - Codecs this phone has no decoder for, such as VC-1 or H.266.
 - **Files hidden in phone folders:** on Android 11 and newer, `.vob`, `.divx` and `.eac3` files don't appear in the phone's folders, because Android doesn't count them as media. Open them with **Open with → TG Player** from a file manager, or rename `.divx` to `.avi` and `.vob` to `.mpg`. They do show on network drives and in Telegram.

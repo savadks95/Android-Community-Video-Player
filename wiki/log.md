@@ -108,7 +108,7 @@ distribution exposure.
   sha256s, asserts LGPL (CONFIG_GPL/NONFREE 0), expected decoders present, aac/aac_latm absent,
   arm64 16 KB alignment. Replaced both `libffmpegJNI.so` (1.63→1.44 MB arm64). Decoders: ac3 eac3
   truehd mlp dca mp3 vorbis opus flac alac pcm_mulaw pcm_alaw. Why: AAC is patent-pool and every
-  Android device decodes it natively; Dolby/DTS kept by user decision. See [[licensing-patent-risk]].
+  Android device decodes it natively; AC-3/E-AC-3 kept by user decision. See [[licensing-patent-risk]].
 - Release build had been failing since e28d754 (R8: missing javax.el from smbj's mbassador) →
   `-dontwarn javax.el.**`.
 - R8 also stripped the members the ffmpeg/dav1d JNI looks up by name (growOutputBuffer,
@@ -175,3 +175,73 @@ CI APK just can't reach Telegram, which is fine for a compile+test gate. Install
 37.0.0 are preview). Gap it does NOT close: the on-device release smoke test (JNI/Compose on a real
 phone). Not verified here — a GitHub Actions run (first push) is the check; the preview-SDK fetch is the
 likeliest first-run failure. Noted in [[conventions]] Git/release.
+
+## [2026-11-29] legal | Dropped dca/truehd/mlp decoders; kept AC-3/E-AC-3
+Patent de-risk (owner delegated the call). Moved `dca truehd mlp` from `DECODERS` to `OMIT` in
+`native/ffmpeg/build.sh`; kept `ac3 eac3`. Rationale (web-verified): AC-3 decoding patents expired
+Mar 2017 (royalty-free); E-AC-3's last patent expired ~Jan 2026 [likely] — so keeping them is no
+patent exposure. The `dca` decoder also decodes a still-patented lossless extension with no core-only
+build; `truehd`/`mlp` are newer and still patented → dropped. Key point: there is **no** open-source
+decoder that avoids these patents — they are on the *format*, and FFmpeg already is the free LGPL
+implementation; only expiry or not-distributing-the-decoder changes the exposure. On devices without a
+native decoder the dropped formats just won't play. No Java change: `FfmpegLibrary.supportsFormat` gates
+on native `ffmpegHasDecoder`, so a decoder absent from the `.so` is auto-unadvertised (same pattern as
+the already-omitted aac/h264 in `getCodecName`). **Pending:** the `.so` is NOT rebuilt —
+`native/ffmpeg/build.sh` must be rerun (WSL + NDK r27c) for the removal to ship; until then the shipped
+`libffmpegJNI.so` still contains dca/truehd/mlp.
+
+## [2026-11-29] legal | Scrubbed audio-codec brand names from the repo and app
+Owner decision: refer to the bundled formats by **technical name only** (AC-3 / E-AC-3) and keep the
+product brand names out of the app, README, docs and wiki (trademarks persist after patents expire, so
+names removed site-wide as a precaution, not only in UI). Replaced brand names with technical names /
+FFmpeg codec ids (dca/truehd/mlp) across README.md, docs/user-guide.md, PlaybackService &
+EqualizerProcessor comments, proguard-rules.pro, native/ffmpeg/build.sh comments, MORNING.md, PLAN.md
+and the wiki (overview/architecture/dependencies/index/log/[[licensing-patent-risk]] — incl. dropping
+the patent-holder column and the trademark note). Left functional tokens untouched: `Naming.kt`
+filename-cleanup patterns (scene-release tags) and Media3's `MimeTypes.AUDIO_*` API constants. Prior
+commit messages not rewritten (history left intact).
+
+## [2026-11-30] fdroid | TDLib buildable from source (native/tdlib/build.sh)
+F-Droid forbids prebuilt native blobs. Of the three committed `.so` libs, `libtdjni.so` had no
+build script and no recorded version. Identified it from the blob itself: `llvm` strings report
+TDLib **1.8.70** + **OpenSSL 3.5.9**, and the repo's `Client.java` is byte-identical to TDLib stock
+at commit `65497f3` (the last commit on the 1.8.70 line, parent of the 1.8.71 version bump). Added
+`native/tdlib/build.sh` wrapping TDLib's own `example/android` Dockerfile — pins commit `65497f3`,
+`OPENSSL_VERSION=openssl-3.5.9`, `ANDROID_STL=c++_static`, `TDLIB_INTERFACE=Java`, and NDK **r28c**
+(`28.2.13676358`) so output is 16 KB page-aligned by default (r27- would need linker flags TDLib's
+`build-tdlib.sh` doesn't pass; confirmed via Android NDK r28 changelog + 16 KB page-size docs). The
+script rebuilds `libtdjni.so` for arm64-v8a + armeabi-v7a and regenerates `TdApi.java`/`Client.java`
+from the same commit (they must match the `.so`). Docker-only: no local NDK/gperf/php/perl needed.
+**Not build-verified end to end here** (no Docker host / hours-long build); constructed from TDLib's
+own pinned, documented recipe, with in-script asserts (version string, file presence). Remaining
+F-Droid blockers: `libdav1dJNI.so` (dav1d, no build script), `play-services-cast` (proprietary),
+and the missing FLOSS `LICENSE`. Updated [[dependencies]] and [[licensing-patent-risk]].
+
+## [2026-11-30] fdroid | dav1d buildable from source (native/dav1d/build.sh)
+Second of the two unscripted blobs. Identified from `libdav1dJNI.so`: strings report dav1d **1.5.5**
+and clang **19.0.1** (= NDK r28c). The JNI glue is Media3's `decoder_av1` module (package
+`androidx.media3.decoder.av1`, matching the repo), but it is **unreleased** — absent from the
+media3 1.11.1 tag, so pinned to androidx/media commit `73b2872` (main, 2026-11-27). Added
+`native/dav1d/build.sh` mirroring `native/ffmpeg/build.sh`: fetches the five jni files
+(dav1d_jni.cc, cpu_info.cc/h, CMakeLists.txt, build_dav1d.sh; sha256-pinned), clones dav1d 1.5.5
+(`0218c8dd`) + cpu_features v0.9.0 (`ba4bffa`), runs Media3's build_dav1d.sh (meson → static
+`libdav1d.a`), then CMake-links `libdav1dJNI.so` for arm64-v8a + armeabi-v7a with
+`-Wl,-z,max-page-size=16384` (16 KB). One edit to the fetched build_dav1d.sh: `sed` drops its
+x86/x86_64 ABIs (not shipped) to avoid the x86-only nasm dependency. Verifies the dav1d version
+string + arm64 alignment, strips, writes into jniLibs. **Not build-verified end to end** (Windows,
+no NDK/meson here); same unrun-locally status as the ffmpeg script. Needs Linux/macOS + NDK (r28c),
+cmake>=3.21, meson, ninja. Updated [[dependencies]], [[licensing-patent-risk]], [[fdroid-readiness]].
+All three ARM native libs now have source-build scripts; remaining F-Droid blockers: Cast (B2),
+Telegram api keys (B3), and the missing FLOSS LICENSE.
+
+## [2026-11-30] fix | deleted local files lingered in "Continue watching"
+Bug (reported, repro'd with local music): a deleted local file kept showing in the Video tab's
+Continue-watching hero. Root cause: the `history` table (Store, keyed by `file://` uri) keeps a row
+per played file and is never pruned on delete, and `VideoTab`'s `continuing` (LocalScreens.kt) filtered
+only by progress — no file-existence check. The sibling `LibraryScreens` "Continue watching" is safe
+because it intersects history with the live disk catalog; the Video hero skipped that. (Music lands in
+this hero too — `continuing` has no media-kind filter — which is why a music file reproduced it.) Fix:
+new `fileUriPresent(uri)` in LocalMedia.kt (keeps non-`file://` network links, drops missing `file://`
+paths via `File(path).exists()`, matching `LocalMedia.videos()`), applied in `VideoTab` off the main
+thread (sequence + take(15)). Test: `FileUriPresentTest` (3 cases). Telegram "Continue watching"
+(progress table) and the Library shelf were already correct, so unchanged.

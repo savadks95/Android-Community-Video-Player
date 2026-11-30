@@ -20,7 +20,7 @@ import kotlin.math.tanh
  * android.media.audiofx.Equalizer differs per maker and some ignore it.
  *
  * Each band is an RBJ "Audio EQ Cookbook" peaking filter; settings are read from [eq] on every buffer.
- * 16-bit and float PCM are processed; other encodings, and passthrough (AC3/DTS to a receiver), go through untouched.
+ * 16-bit and float PCM are processed; other encodings, and passthrough (compressed audio to a receiver), go through untouched.
  */
 @OptIn(UnstableApi::class)
 class EqualizerProcessor(private val eq: () -> AudioFx.Eq = { AudioFx.eq }) : BaseAudioProcessor() {

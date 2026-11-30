@@ -15,6 +15,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * True unless [uri] is a `file://` path whose file no longer exists — so deleted local files drop out
+ * of resume/"Continue watching" lists (the history table keeps a row per played file and is not pruned
+ * on delete). Non-`file://` URIs (http/ftp/smb network links) are kept: their reachability isn't a cheap
+ * local check. Matches [LocalMedia.videos], which already filters MediaStore rows by `File(path).exists()`.
+ */
+fun fileUriPresent(uri: String): Boolean = runCatching {
+    val u = java.net.URI(uri)
+    if (u.scheme != "file") true else u.path?.let { File(it).exists() } ?: true
+}.getOrDefault(true)
+
 /** A playable file on the phone. [uri] is a file:// URI, which the player and history key on. */
 data class LocalItem(
     val path: String,

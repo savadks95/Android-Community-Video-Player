@@ -43,9 +43,15 @@ an anti-feature note.
 Each `.so` needs an F-Droid build recipe that compiles it from upstream source instead
 of shipping the prebuilt blob (remove `jniLibs/*.so` from the F-Droid build path).
 
-- **TDLib** (`libtdjni.so`) — the heavy one: a large C++ build (OpenSSL, zlib). This is
-  the step F-Droid maintainers have historically found painful for TDLib apps. [likely]
-- **dav1d** (`libdav1dJNI.so`) — dav1d is BSD-licensed; buildable, our JNI wrapper too. [likely]
+- **TDLib** (`libtdjni.so`) — **script added (2026-11-30):** `native/tdlib/build.sh` builds it
+  from TDLib 1.8.70 (commit `65497f3`) + OpenSSL 3.5.9 via TDLib's own `example/android` Docker
+  recipe (NDK r28c, 16 KB-aligned), and regenerates `TdApi.java`/`Client.java` from the same
+  commit. Version found from the blob (reports 1.8.70 + OpenSSL 3.5.9; repo `Client.java` matches
+  TDLib stock at the pin). Docker-only; **not yet build-verified end to end.** [likely]
+- **dav1d** (`libdav1dJNI.so`) — **script added (2026-11-30):** `native/dav1d/build.sh` builds it
+  from dav1d 1.5.5 + Media3's `decoder_av1` JNI glue (pinned commit `73b2872`) + cpu_features
+  v0.9.0, mirroring Media3's documented build. Version/toolchain found from the blob (dav1d 1.5.5,
+  clang 19.0.1 = NDK r28c). **Not yet build-verified end to end.** [likely]
 - **ffmpeg** (`libffmpegJNI.so`) — **done (2026-11-28):** `native/ffmpeg/build.sh` builds it
   from FFmpeg 6.0.1 + Media3 glue, LGPL enforced by the script. The F-Droid recipe can call it.
 
@@ -71,8 +77,11 @@ Remove the proprietary Cast dependency for F-Droid without losing it on the Play
 
 ## Checklist
 
-- [ ] Remove `jniLibs/*.so` from the F-Droid build; add source-build recipes for TDLib, dav1d, ffmpeg (A)
-- [ ] Confirm each native lib's upstream commit + FLOSS license (esp. FFmpeg = LGPL build) (A)
+- [ ] Remove `jniLibs/*.so` from the F-Droid build; call the source-build scripts (ffmpeg, tdlib,
+      dav1d all have `native/*/build.sh` now — wire them into `.fdroid.yml`) (A)
+- [x] Confirm each native lib's upstream commit + FLOSS license: ffmpeg 6.0.1 (LGPL), TDLib 1.8.70
+      `65497f3` (Boost) + OpenSSL 3.5.9 (Apache-2.0), dav1d 1.5.5 (BSD-2) + glue (Apache-2.0) (A)
+- [ ] Build-verify `native/tdlib/build.sh` and `native/dav1d/build.sh` end to end (A)
 - [ ] Add a FOSS product flavor; gate `media3-cast` + Cast classes behind the non-FOSS flavor (B)
 - [ ] Move `CastServer`/`CastItemConverter`/`CastTracks` behind the same flavor (B)
 - [ ] Provide/zero the Telegram API keys for the F-Droid build; drop masking there (B3)

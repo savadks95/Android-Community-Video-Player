@@ -56,7 +56,7 @@ D:\AndroidStudio\Sdk\platform-tools\adb.exe shell am start -n app.tgplayer/.Demo
 
 - **Home "Fresh" feed** uses Telegram's global search with an empty query. If Telegram rejects
   that, Home shows an error under the shelves; tell me and I'll switch it to per-chat loading.
-- **Formats**: ExoPlayer plays H.264/H.265/VP9 in MP4/MKV/WebM; some audio codecs (AC3/DTS)
+- **Formats**: ExoPlayer plays H.264/H.265/VP9 in MP4/MKV/WebM; some audio codecs (AC-3)
   depend on the phone. An FFmpeg extension would fix those (milestone 6).
 - **Cache**: streamed files now live in app storage (not Android's clearable cache, which had wiped them) and are trimmed to your limit (default 5 GB), oldest-played first. Offline downloads are never trimmed.
 - **Music** keeps playing after you leave the player; the notification reopens the app home, not the exact track.
@@ -88,9 +88,9 @@ TG Player is now a general media player; Telegram is one source inside it.
   going while paused; seeking past the downloaded part moves the download (`StreamCache.kt`,
   `HttpStreamDataSource.kt`). HLS/DASH use a large memory buffer (15 min, heap-capped).
   Verified on the phone with a public test MP4 on a slow connection.
-- **FFmpeg:** audio decoders (AC3, E-AC3, DTS, TrueHD, AAC, MP3, FLAC, Opus, Vorbis, ALAC, PCM)
+- **FFmpeg:** audio decoders (AC-3, E-AC-3, AAC, MP3, FLAC, Opus, Vorbis, ALAC, PCM)
   built from FFmpeg 6.0.1 (GPG-verified) + Media3 1.11.1's extension; used when the phone can't decode.
-  Loads on the phone; not yet tried on an actual AC3/DTS file.
+  Loads on the phone; not yet tried on an actual AC-3 file.
 - **AV1:** dav1d 1.5.5 + Media3 1.11.1's `decoder_av1` (`androidx/media3/decoder/av1/`, `libdav1dJNI.so`), built in
   WSL by `D:\Savad\av1-build\build.sh` with NDK 28.2. Used only when the phone has no AV1 decoder ("Prefer FFmpeg"
   stays audio-only, `PlaybackService.kt`). Verified on the phone with a 1080p AV1 clip, also with dav1d forced.

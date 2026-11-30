@@ -23,12 +23,15 @@ CMAKE_SHA256=363f07a167eb4af6ccb08a28105a9cc2a50e71da7f11865234e8bf09ad371b30
 # tails: sha256 pinned on first download over HTTPS, not checked against FFmpeg's GPG signature.
 # Upgrade path: verify ffmpeg-$FFMPEG_VER.tar.xz.asc against FFmpeg's release key.
 
-# Decoders we ship. AAC / AAC-LATM are left out on purpose: patent-pool formats, and every
-# certified Android device decodes AAC itself (MediaCodec), so FFmpeg's copy only added exposure.
-# Dolby (ac3, eac3, truehd + mlp) and DTS (dca) stay: playing them is why FFmpeg is bundled.
-# Read wiki/licensing-patent-risk.md before adding one.
-DECODERS=(ac3 eac3 truehd mlp dca mp3 vorbis opus flac alac pcm_mulaw pcm_alaw)
-OMIT=(aac aac_latm)
+# Decoders we ship. Left out on purpose because they are patent-encumbered with no clean
+# patent-free boundary: AAC / AAC-LATM (patent-pool, and every certified Android device decodes
+# AAC itself via MediaCodec); the dca decoder (its one code path also handles a still-patented
+# lossless extension, so there is no core-only build); truehd + mlp (newer, still patented).
+# Kept: ac3 and eac3 (AC-3 / Enhanced AC-3) — their decoding patents have expired (AC-3 Mar 2017;
+# E-AC-3's last around Jan 2026). On a device with no native decoder a dropped format simply
+# won't play. Read wiki/licensing-patent-risk.md before adding one.
+DECODERS=(ac3 eac3 mp3 vorbis opus flac alac pcm_mulaw pcm_alaw)
+OMIT=(aac aac_latm dca truehd mlp)
 
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 [ -d "$TC" ] || { echo "No NDK toolchain at $TC" >&2; exit 1; }

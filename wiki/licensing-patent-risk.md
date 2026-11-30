@@ -6,41 +6,48 @@ updated: 2026-11-28
 
 # Licensing & patent risk
 
-**Status: analysis only, no code changed.** Engineering read, not legal advice — a
-where-to-look list, not a ruling. Checked against the shipped binaries on 2026-11-28.
+**Status: decoder set changed 2026-11-29 (build source edited; `.so` rebuild pending).** Engineering
+read, not legal advice — a where-to-look list, not a ruling. Checked against the shipped binaries on 2026-11-28.
 
 ## Patented codecs (the real exposure)
 
 The bundled FFmpeg (`libffmpegJNI.so`, built by `native/ffmpeg/build.sh`) ships software
 **audio** decoders for patent-pool formats [verified with llvm-nm, 2026-11-28]:
 
-| Decoder symbol | Format | Patent holder / pool | Status |
-|---|---|---|---|
-| `ff_ac3_decoder`, `ff_eac3_decoder` | Dolby Digital / Dolby Digital Plus | Dolby Labs | kept (feature) |
-| `ff_truehd_decoder`, `ff_mlp_decoder` | Dolby TrueHD / MLP | Dolby Labs | kept (feature) |
-| `ff_dca_decoder` | DTS | DTS / Xperi | kept (feature) |
-| `ff_aac_decoder`, `ff_aac_latm_decoder` | AAC | MPEG pool (Via-LA) | **removed 2026-11-28** — every Android device decodes AAC itself |
+| Decoder symbol | Format (technical name) | Status |
+|---|---|---|
+| `ff_ac3_decoder` | AC-3 | **kept** — decoding patents expired Mar 2017, royalty-free [verified] |
+| `ff_eac3_decoder` | Enhanced AC-3 (E-AC-3) | **kept** — last patent expired ~Jan 2026 [likely] |
+| `ff_dca_decoder` | dca (core + lossless extension) | **removed 2026-11-29** — the one decoder also handles a still-patented lossless extension; no core-only build |
+| `ff_truehd_decoder`, `ff_mlp_decoder` | truehd / mlp | **removed 2026-11-29** — newer, still patented |
+| `ff_aac_decoder`, `ff_aac_latm_decoder` | AAC | removed 2026-11-28 — every Android device decodes AAC itself |
+
+**Decision (2026-11-29): drop the still-encumbered decoders, keep the patent-free ones.** `dca`, `truehd`
+and `mlp` moved from `DECODERS` to `OMIT` in `native/ffmpeg/build.sh`; AC-3 and E-AC-3 kept (their
+decoding patents have expired). **The `.so` must be rebuilt (`native/ffmpeg/build.sh`) for the removals
+to take effect** — until then the shipped `libffmpegJNI.so` still contains dca/truehd/mlp. On a device
+with no native decoder, a dropped format simply won't play; there is no free, legal way to add it back
+(the patents are on the *format*, so no alternative open-source decoder avoids them).
 
 Patent-free decoders also shipped: mp3 (patents expired 2017), vorbis, opus, flac, alac, G.711
 (pcm_mulaw/alaw). The "AAC (Advanced Audio Coding)" text still in the `.so` is FFmpeg's codec
 name table (`libavcodec/codec_desc.c`), not decoder code.
 
-- This is **intentional**: it is a headline feature (README.md:19, "built-in decoders
-  for Dolby Digital, DTS and TrueHD").
-- FFmpeg pays no royalties; the **distributor carries the patent risk** — i.e. us.
-- Small free app → enforcement is rare in practice. If the app **monetizes or scales**,
-  this is the most likely future legal problem; Dolby and DTS run licensing programs.
+- FFmpeg pays no royalties; the **distributor carries any patent risk** — i.e. us. That is why the
+  still-patented formats (the dca/truehd/mlp decoders) were dropped; the kept AC-3 / E-AC-3 are
+  patent-expired, so what now ships is only patent-free audio decoders.
+- **Refer to formats by technical name only** (AC-3 / E-AC-3) in the app, the README and anywhere
+  public. The product brand names are kept out of the repo and UI by owner decision (2026-11-29).
+- **Phone decoders first:** `EXTENSION_RENDERER_MODE_ON` by default; FFmpeg runs only when the device
+  has no native decoder (`Settings.preferFfmpeg` flips it; PlaybackService.kt). So the kept decoders
+  only ever run on devices without native AC-3 / E-AC-3.
 
-**Already done:** phone decoders first — `EXTENSION_RENDERER_MODE_ON` by default, FFmpeg
-only when the device can't decode (`Settings.preferFfmpeg` flips it; PlaybackService.kt:71-75).
-This limits *use* but not the exposure: the decoder code still ships inside the APK, and
-distributing an implementation is what patents cover.
-
-**Ways to actually reduce it:**
-1. ~~Rebuild FFmpeg with fewer decoders~~ — **done 2026-11-28**: AAC removed; Dolby/DTS kept
-   by decision. To drop more, edit `DECODERS` in `native/ffmpeg/build.sh` and rerun it.
-2. Drop the bundled Dolby/DTS/TrueHD decoders (loses the feature).
-3. License them from Dolby / DTS.
+**Ways to reduce exposure (history):**
+1. ~~Rebuild FFmpeg with fewer decoders~~ — **done**: AAC removed (2026-11-28); dca/truehd/mlp removed
+   (2026-11-29). Edit `DECODERS`/`OMIT` in `native/ffmpeg/build.sh` and rerun to change the set.
+2. ~~Drop the still-patented decoders~~ — done for dca/truehd/mlp; AC-3 and E-AC-3 kept
+   (their patents have expired, so keeping them carries no patent exposure).
+3. License from the rightsholders — not needed now: nothing patent-encumbered ships.
 
 **Not a concern:**
 - **AV1** (`libdav1dJNI.so`, dav1d) — royalty-free by design (AOMedia).
@@ -116,6 +123,13 @@ https://core.telegram.org/api/obtaining_api_id.
 - [x] FFmpeg built from source, LGPL enforced, AAC removed (`native/ffmpeg/build.sh`, 2026-11-28).
 - [x] Open-source licences screen + bundled notices + build check (2026-11-28).
 - [ ] Choose a licence for TG Player's own code and add `LICENSE` (needed for F-Droid).
+- **F-Droid reproducible-build blockers (native blobs must build from source):**
+  - [x] `libtdjni.so` — buildable from source via `native/tdlib/build.sh` (TDLib 1.8.70 @ `65497f3`,
+        OpenSSL 3.5.9, Docker + NDK r28c). Not yet build-verified end to end; see [[dependencies]].
+  - [x] `libdav1dJNI.so` — buildable from source via `native/dav1d/build.sh` (dav1d 1.5.5 +
+        Media3 `decoder_av1` glue @ `73b2872` + cpu_features v0.9.0). Not yet build-verified.
+  - [ ] `play-services-cast` — proprietary Google Cast SDK; F-Droid's main repo won't build with it.
 - [x] FFmpeg source attached to both existing releases; release step added to [[conventions]] (2026-11-28).
-- [ ] Decide on the Dolby/DTS/TrueHD decoders before any monetization or large-scale
-      release (MediaCodec-first fallback is the cheapest de-risk).
+- [x] Decoders decided (2026-11-29): dropped dca/truehd/mlp (still patented), kept AC-3/E-AC-3
+      (patents expired). Source edited in `native/ffmpeg/build.sh`; **`.so` rebuild pending** to apply.
+- [ ] Rebuild `libffmpegJNI.so` (`native/ffmpeg/build.sh`) so the dca/truehd/mlp removal ships.

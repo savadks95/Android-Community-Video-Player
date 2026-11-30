@@ -16,7 +16,7 @@ TG Player is a video and music player for Android phones and Android TV. It puts
 ## Highlights
 
 - **Player:** gestures for seeking, brightness, volume and zoom; double-tap to skip 10 s; lock; aspect and rotation modes; picture-in-picture.
-- **Sound:** a 10-band equalizer with presets, a volume boost up to +10 dB, and built-in decoders for Dolby Digital, DTS and TrueHD audio that phones often can't play.
+- **Sound:** a 10-band equalizer with presets, a volume boost up to +10 dB, and built-in decoders for AC-3 and Enhanced AC-3 (E-AC-3) audio that phones often can't play.
 - **Subtitles:** picked up automatically from files beside the video, or found online on OpenSubtitles. Timing shift and four sizes.
 - **Extras:** cast to Chromecast and Google TV, a sleep timer, A-B repeat and speeds from 0.5× to 3×.
 - **Privacy:** history, favourites and settings stay on your phone; no account needed.

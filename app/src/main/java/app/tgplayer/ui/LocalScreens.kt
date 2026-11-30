@@ -123,6 +123,7 @@ import app.tgplayer.data.Settings
 import app.tgplayer.data.Store
 import app.tgplayer.data.Tmdb
 import app.tgplayer.local.Entry
+import app.tgplayer.local.fileUriPresent
 import app.tgplayer.local.FoundServer
 import app.tgplayer.local.LocalItem
 import app.tgplayer.local.LocalMedia
@@ -163,7 +164,13 @@ fun VideoTab(modifier: Modifier = Modifier) {
     val videos by produceState<List<LocalItem>?>(null, resumes, access) {
         value = if (access) runCatching { LocalMedia.allVideos(context) }.getOrDefault(emptyList()) else emptyList()
     }
-    val continuing = history.filter { it.positionMs > 5_000 && it.fraction < 0.95f }.take(15)
+    // Drop entries whose file was deleted since (the history row isn't pruned on delete); sequence +
+    // take(15) so File.exists runs only until the hero is filled, off the main thread.
+    val continuing by produceState(emptyList<Store.HistoryEntry>(), history) {
+        value = withContext(Dispatchers.IO) {
+            history.asSequence().filter { it.positionMs > 5_000 && it.fraction < 0.95f && fileUriPresent(it.uri) }.take(15).toList()
+        }
+    }
     // TMDb art: Library videos from the catalog; videos in progress outside it looked up by name (cached), so the
     // hero and rail get art too. The rest keep a frame from the file.
     val catalog by MediaLibrary.catalog.collectAsState()

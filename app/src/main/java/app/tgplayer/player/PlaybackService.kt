@@ -68,7 +68,7 @@ class PlaybackService : MediaSessionService() {
                 eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
             )
         }
-            // Phone decoders first, FFmpeg (AC3/DTS/TrueHD…) when the phone can't; "prefer" flips the order (audio only).
+            // Phone decoders first, FFmpeg (AC3/E-AC3) when the phone can't; "prefer" flips the order (audio only).
             .setExtensionRendererMode(
                 if (Settings.preferFfmpeg) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                 else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,

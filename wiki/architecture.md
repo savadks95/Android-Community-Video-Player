@@ -27,7 +27,7 @@ Room — deliberate minimalism.
 
 - `DefaultMediaSourceFactory(RoutingDataSource.Factory, CuelessMatroskaExtractor.Factory)`
 - a renderers factory that injects `EqualizerProcessor` into the audio sink and
-  forces dav1d (AV1) / ffmpeg (Dolby/DTS/TrueHD) extension renderers,
+  forces dav1d (AV1) / ffmpeg (AC-3/E-AC-3) extension renderers,
 - `PlayableFirstLoadControl` (buffer sized from heap, gates playback on buffered
   *duration* not byte target).
 
