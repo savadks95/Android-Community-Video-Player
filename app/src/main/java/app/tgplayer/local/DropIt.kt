@@ -86,10 +86,11 @@ object DropIt {
 
     /** Name and size of a file:// or content:// URI; null when it can't be read or its size is unknown. Blocking I/O. */
     fun describe(context: Context, uri: Uri): DropFile? = runCatching {
-        if (uri.scheme == "file") {
-            File(uri.path!!).takeIf { it.isFile }?.let { DropFile(uri, it.name, it.length()) }
-        } else {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+        when {
+            uri.scheme == "file" -> File(uri.path!!).takeIf { it.isFile }?.let { DropFile(uri, it.name, it.length()) }
+            uri.scheme in NetworkDrive.PROTOCOLS ->
+                NetworkDrives.sizeOf(uri).takeIf { it >= 0 }?.let { DropFile(uri, uri.lastPathSegment ?: "file", it) }
+            else -> context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(1)) DropFile(uri, c.getString(0) ?: uri.lastPathSegment ?: "file", c.getLong(1)) else null
             }
         }
@@ -121,7 +122,8 @@ object DropIt {
         var sent = 0L
         files.forEachIndexed { i, f ->
             val url = URL("http://${peer.address}/file?token=$token&i=$i")
-            val input = context.contentResolver.openInputStream(f.uri) ?: throw IOException("Couldn't read ${f.name}")
+            val input = if (f.uri.scheme in NetworkDrive.PROTOCOLS) NetworkDrives.openInput(f.uri)
+                else context.contentResolver.openInputStream(f.uri) ?: throw IOException("Couldn't read ${f.name}")
             val (code, _) = input.use { src ->
                 // After the last byte is sent, the receiver still has to write the whole file to (often slow)
                 // storage before it answers "200 OK"; the sender waits idle for that, so allow a slow sink:

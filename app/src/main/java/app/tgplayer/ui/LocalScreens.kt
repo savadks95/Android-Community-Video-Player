@@ -645,7 +645,7 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     }
     val net = netDir
     if (net != null) {
-        NetworkBrowser(Uri.parse(net), onNavigate = { netDir = it }, modifier)
+        NetworkBrowser(Uri.parse(net), onNavigate = { netDir = it }, onSend = { dropIt = it }, modifier)
         return
     }
     LazyColumn(modifier, contentPadding = bottomPad) {
@@ -826,10 +826,15 @@ internal fun DriveField(
     )
 }
 
-/** A folder on a network drive: subfolders, then playable files. Playing a file queues the rest of the folder. */
+/**
+ * A folder on a network drive: subfolders, then playable files. Tapping a file queues the rest of the folder.
+ * Long-press enters multi-select; the pinned bar sends the selection with Drop It, hides it from Browse, or
+ * deletes it on the drive (recursively for folders). Hidden items are filtered out and unhidden from More.
+ */
 @Composable
-private fun NetworkBrowser(dir: Uri, onNavigate: (String?) -> Unit, modifier: Modifier) {
+private fun NetworkBrowser(dir: Uri, onNavigate: (String?) -> Unit, onSend: (List<String>) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val segments = dir.pathSegments // SMB: [share, folder, …]; FTP: [folder, …]
     val rootDepth = remember(dir) { NetworkDrives.forUri(dir)?.root?.pathSegments?.size ?: 1 }
     val up: () -> Unit = {
@@ -838,53 +843,112 @@ private fun NetworkBrowser(dir: Uri, onNavigate: (String?) -> Unit, modifier: Mo
             else Uri.Builder().scheme(dir.scheme).encodedAuthority(dir.encodedAuthority).apply { segments.dropLast(1).forEach { appendPath(it) } }.build().toString(),
         )
     }
-    BackHandler(onBack = up)
     var attempt by remember { mutableStateOf(0) }
     val result by produceState<Result<List<NetEntry>>?>(null, dir, attempt) {
         value = null
         value = runCatching { NetworkDrives.list(dir, Settings.showHiddenFiles) }
     }
-    val files = result?.getOrNull().orEmpty().filter { !it.isDir }
-    LazyColumn(modifier, contentPadding = bottomPad) {
-        item {
-            BackHeader(segments.lastOrNull() ?: dir.host.orEmpty(), "${dir.encodedAuthority}/${segments.joinToString("/")}", up) {
-                LibraryToggle(dir.toString())
-            }
-        }
-        val r = result
-        val list = r?.getOrNull()
-        when {
-            r == null -> item { LoadingRow() }
-            list == null -> item {
-                Column(Modifier.padding(horizontal = 8.dp)) {
-                    EmptyState("Couldn't open this folder", r.exceptionOrNull()?.message ?: "The drive didn't answer.")
-                    PrimaryButton("Try again") { attempt++ }
+    val shown = result?.getOrNull()?.filterNot { LocalMedia.isExcluded(it.uri.toString()) }
+    val files = shown.orEmpty().filter { !it.isDir }
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    val selectionMode = selection.isNotEmpty()
+    var confirmDelete by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectionMode) { selection = emptySet() }
+    BackHandler(enabled = !selectionMode, onBack = up)
+
+    fun doDelete() = scope.launch {
+        val targets = shown.orEmpty().filter { it.uri.toString() in selection }
+        var failed = 0
+        for (t in targets) if (runCatching { NetworkDrives.delete(t.uri, t.isDir) }.isFailure) failed++
+        selection = emptySet(); attempt++
+        if (failed > 0) Toast.makeText(context, "Couldn't delete $failed item${if (failed == 1) "" else "s"}", Toast.LENGTH_SHORT).show()
+    }
+    fun hideSelected() {
+        val n = selection.size
+        Settings.excludedFolders = (Settings.excludedFolders.toSet() + selection).toList()
+        selection = emptySet(); attempt++
+        Toast.makeText(context, "$n hidden · unhide in More → Hidden folders", Toast.LENGTH_SHORT).show()
+    }
+    fun sendSelected() {
+        val uris = shown.orEmpty().filter { it.uri.toString() in selection && !it.isDir }.map { it.uri.toString() }
+        selection = emptySet()
+        if (uris.isEmpty()) Toast.makeText(context, "Select files to send; folders can't go over Drop It", Toast.LENGTH_SHORT).show()
+        else onSend(uris)
+    }
+
+    Column(modifier) {
+        if (selectionMode) SelectionBar(
+            selection.size,
+            onSend = ::sendSelected,
+            onDelete = { confirmDelete = true },
+            onCancel = { selection = emptySet() },
+            onHide = ::hideSelected,
+        )
+        LazyColumn(Modifier.weight(1f), contentPadding = bottomPad) {
+            item {
+                BackHeader(segments.lastOrNull() ?: dir.host.orEmpty(), "${dir.encodedAuthority}/${segments.joinToString("/")}", up) {
+                    LibraryToggle(dir.toString())
                 }
             }
-            list.isEmpty() -> item { EmptyState("Nothing playable here", "This folder has no media files or subfolders.") }
-            else -> items(list, key = { it.uri.toString() }) { e ->
-                if (e.isDir) {
-                    ListRow(e.name, null, { onNavigate(e.uri.toString()) }) { IconTile(Icons.Rounded.Folder, paletteFor(e.name), 44.dp) }
-                } else {
-                    ListRow(
-                        e.name, formatSize(e.sizeBytes),
-                        {
-                            val titles = files.map { it.name.substringBeforeLast('.') }
-                            context.startActivity(PlayerActivity.intent(context, files.map { it.uri.toString() }, titles, files.indexOf(e)))
-                        },
-                        leading = {
-                            val tile = Modifier.size(width = 78.dp, height = 44.dp).clip(MaterialTheme.shapes.small)
-                            val icon: @Composable () -> Unit = {
-                                Box(Modifier.fillMaxSize().background(paletteFor(e.name)), contentAlignment = Alignment.Center) {
-                                    Icon(if (e.kind == MediaKind.AUDIO) Icons.Rounded.MusicNote else Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = 0.5f))
+            val r = result
+            when {
+                r == null -> item { LoadingRow() }
+                shown == null -> item {
+                    Column(Modifier.padding(horizontal = 8.dp)) {
+                        EmptyState("Couldn't open this folder", r.exceptionOrNull()?.message ?: "The drive didn't answer.")
+                        PrimaryButton("Try again") { attempt++ }
+                    }
+                }
+                shown.isEmpty() -> item { EmptyState("Nothing playable here", "This folder has no media files or subfolders.") }
+                else -> items(shown, key = { it.uri.toString() }) { e ->
+                    val checked = e.uri.toString() in selection
+                    val rowMod = if (checked) Modifier.background(Cinema.AccentFill.copy(alpha = 0.18f), RoundedCornerShape(12.dp)) else Modifier
+                    val toggle = { selection = if (checked) selection - e.uri.toString() else selection + e.uri.toString() }
+                    if (e.isDir) {
+                        ListRow(
+                            e.name, null,
+                            onClick = { if (selectionMode) toggle() else onNavigate(e.uri.toString()) },
+                            modifier = rowMod,
+                            onLongClick = { selection = selection + e.uri.toString() },
+                            trailing = { if (selectionMode) SelectCheck(checked) },
+                        ) { IconTile(Icons.Rounded.Folder, paletteFor(e.name), 44.dp) }
+                    } else {
+                        ListRow(
+                            e.name, formatSize(e.sizeBytes),
+                            onClick = {
+                                if (selectionMode) toggle()
+                                else {
+                                    val titles = files.map { it.name.substringBeforeLast('.') }
+                                    context.startActivity(PlayerActivity.intent(context, files.map { it.uri.toString() }, titles, files.indexOf(e)))
                                 }
-                            }
-                            if (e.kind == MediaKind.VIDEO) NetThumb(e.uri.toString(), tile, icon) else Box(tile) { icon() }
-                        },
-                    )
+                            },
+                            modifier = rowMod,
+                            onLongClick = { selection = selection + e.uri.toString() },
+                            trailing = { if (selectionMode) SelectCheck(checked) },
+                            leading = {
+                                val tile = Modifier.size(width = 78.dp, height = 44.dp).clip(MaterialTheme.shapes.small)
+                                val icon: @Composable () -> Unit = {
+                                    Box(Modifier.fillMaxSize().background(paletteFor(e.name)), contentAlignment = Alignment.Center) {
+                                        Icon(if (e.kind == MediaKind.AUDIO) Icons.Rounded.MusicNote else Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = 0.5f))
+                                    }
+                                }
+                                if (e.kind == MediaKind.VIDEO) NetThumb(e.uri.toString(), tile, icon) else Box(tile) { icon() }
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${selection.size} item${if (selection.size == 1) "" else "s"}?") },
+            text = { Text("Selected files are deleted from the drive. Folders and everything inside them go too. This can't be undone.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; doDelete() }) { Text("Delete", color = Cinema.Danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            containerColor = Cinema.PanelHigh,
+        )
     }
 }
 

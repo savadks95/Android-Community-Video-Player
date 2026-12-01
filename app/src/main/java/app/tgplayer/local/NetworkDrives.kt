@@ -35,7 +35,9 @@ import java.security.Security
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.EnumSet
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -192,6 +194,53 @@ object NetworkDrives {
     /** Opens a file for reading (the player's data source closes it). */
     fun open(uri: Uri): SmbFile = withShare(uri) { share ->
         share.openFile(pathOf(uri), EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+    }
+
+    /** Deletes [uri] on its drive; a folder and everything under it go recursively. Throws if the server refuses. */
+    suspend fun delete(uri: Uri, isDir: Boolean) = withContext(Dispatchers.IO) {
+        when (uri.scheme) {
+            NetworkDrive.FTP, NetworkDrive.FTPS -> { val c = ftpConnect(uri); try { ftpDelete(c, ftpPath(uri), isDir) } finally { ftpClose(c) } }
+            NetworkDrive.SFTP -> withSftp(uri) { sftpDelete(it, ftpPath(uri), isDir) }
+            else -> withShare(uri) { if (isDir) it.rmdir(pathOf(uri), true) else it.rm(pathOf(uri)) }
+        }
+    }
+
+    private fun ftpDelete(c: FTPClient, path: String, isDir: Boolean) {
+        if (!isDir) { if (!c.deleteFile(path)) throw IOException(c.replyString?.trim()?.ifEmpty { null } ?: "Couldn't delete the file"); return }
+        c.listFiles(path).filterNotNull().filter { it.name != "." && it.name != ".." }.forEach { ftpDelete(c, "$path/${it.name}", it.isDirectory) }
+        if (!c.removeDirectory(path)) throw IOException(c.replyString?.trim()?.ifEmpty { null } ?: "Couldn't delete the folder")
+    }
+
+    private fun sftpDelete(c: SFTPClient, path: String, isDir: Boolean) {
+        if (!isDir) { c.rm(path); return }
+        c.ls(path).filter { it.name != "." && it.name != ".." }.forEach { sftpDelete(c, "$path/${it.name}", it.isDirectory) }
+        c.rmdir(path)
+    }
+
+    /** The byte size of the file at [uri], for a Drop It transfer; -1 when the server won't say. Blocking I/O. */
+    fun sizeOf(uri: Uri): Long = when (uri.scheme) {
+        NetworkDrive.FTP, NetworkDrive.FTPS -> { val c = ftpConnect(uri); try { ftpSize(c, ftpPath(uri)) } finally { ftpClose(c) } }
+        NetworkDrive.SFTP -> withSftp(uri) { it.stat(ftpPath(uri)).size }
+        else -> withShare(uri) { it.getFileInformation(pathOf(uri)).standardInformation.endOfFile }
+    }
+
+    /** Opens [uri] for a one-shot read from the start; closing the returned stream frees the connection. Blocking I/O. */
+    fun openInput(uri: Uri): InputStream = when (uri.scheme) {
+        NetworkDrive.FTP, NetworkDrive.FTPS -> {
+            val c = ftpConnect(uri)
+            val raw = try { c.retrieveFileStream(ftpPath(uri)) ?: throw IOException(c.replyString?.trim() ?: "Couldn't read the file") } catch (e: Exception) { ftpClose(c); throw e }
+            object : FilterInputStream(raw) { override fun close() { runCatching { raw.close() }; runCatching { c.completePendingCommand() }; ftpClose(c) } }
+        }
+        NetworkDrive.SFTP -> {
+            val f = sftpOpen(uri)
+            val raw = f.ReadAheadRemoteFileInputStream(16, 0L)
+            object : FilterInputStream(raw) { override fun close() { runCatching { raw.close() }; runCatching { f.close() } } }
+        }
+        else -> {
+            val f = open(uri)
+            val raw = f.inputStream
+            object : FilterInputStream(raw) { override fun close() { runCatching { raw.close() }; runCatching { f.close() } } }
+        }
     }
 
     private fun smbChildren(share: DiskShare, dir: Uri): List<Pair<NetEntry, Boolean>> =
