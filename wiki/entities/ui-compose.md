@@ -22,6 +22,12 @@ global singletons (`Store`, `Telegram`, `MediaLibrary`, `Settings`, `AudioFx`).
 - Screens are one file per tab: `LocalScreens` (Video/Browse), `MusicScreens`,
   `LibraryScreens`, `JellyfinScreens`, `MoreScreen`, `DropItScreen`; Telegram
   screens in `Screens.kt`; shared tiles in `Components.kt`.
+- Multi-select (Video grid, Browse `FileBrowser` + `NetworkBrowser`) shares one
+  pinned `SelectionBar` (a Column above the list, not a scrolling item): Drop It /
+  Hide / Delete. Long-press enters it. Hide writes `Settings.excludedFolders`
+  (local paths **and** network URIs); hidden items drop out of Browse and the
+  media lists (`LocalMedia.isExcluded`, exact-or-parent) and are unhidden in
+  More → Hidden folders.
 
 ## Image loading (hand-rolled, four loaders)
 

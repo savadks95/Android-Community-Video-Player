@@ -35,12 +35,17 @@ updated: 2026-11-27
   SHA-1 disk cache (`cacheDir`), serves cache offline. TMDb funcs are **plain
   blocking** (callers must dispatch).
 - **Network drives** — smbj (pooled `DiskShare`), commons-net FTP (per-op),
-  sshj SFTP (pooled, host-key TOFU). All on `Dispatchers.IO`.
+  sshj SFTP (pooled, host-key TOFU). All on `Dispatchers.IO`. `delete(uri, isDir)`
+  removes files/folders (SMB `rm`/`rmdir(recursive)`; FTP/SFTP recurse by hand);
+  `sizeOf()`/`openInput()` (self-closing per-protocol streams, reusing the
+  data-source patterns) let DropIt send network files.
 - **ServerDiscovery** — `NsdManager` Bonjour; pre-14 single-flight resolver
   serialized via a `pending` deque.
 - **DropIt** — `ServerSocket` HTTP server on a cached thread pool + UDP /24
   unicast beacon on port 48662 every 2 s (multicast dropped by routers — see
-  [[lan-mdns]] memory). MediaStore writes to `Download/Drop It`.
+  [[lan-mdns]] memory). MediaStore writes to `Download/Drop It`. Sends local
+  (`file://` / content) **and** network files; `describe`/`send` branch on scheme
+  and read network sources via `NetworkDrives.sizeOf`/`openInput`.
 
 ## Threading invariants
 

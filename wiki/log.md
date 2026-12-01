@@ -312,3 +312,22 @@ Typography (Montserrat ExtraBold) and shapes stay shared — they already fit bo
 Accessibility: seats coral carries near-black ink (`OnAccent #2A0D06`, ~5.5:1) not white (white fails 4.5:1
 on small `PillTabs` labels), matching how Cinema already treats its bright AccentFill. compileDebugKotlin
 green; not yet run on device.
+
+## [2026-12-01] feature | Browse multi-select, hide rework, network delete + Drop It
+
+Long-press in Browse used to toggle a folder's hidden flag (`excludedFolders`, which only dimmed it from
+Videos/Music and left it in Browse with a label, and `isExcluded` matched children-only). Reworked into
+full multi-select across the Video grid, internal-storage `FileBrowser` and `NetworkBrowser` (all
+LocalScreens.kt), sharing one pinned `SelectionBar` — a Column above the list, not a scrolling grid item
+(fixes an earlier scroll-jump and keeps the bar on screen; the Video bar keeps text buttons, Browse goes
+icon-only to fit four actions). Actions: Drop It, Hide, Delete, Cancel. Hide now adds the item to
+`excludedFolders` (local paths AND network URIs) and `LocalMedia.isExcluded` was broadened to match an
+entry exactly or as a parent, so hidden items drop out of Browse entirely as well as Videos/Music; managed
+and unhidden in a new More → "Hidden folders" screen (MoreScreen.kt). Delete: internal uses the MediaStore
+system dialog (`LocalMedia.contentUrisFor` resolves paths → content URIs) + best-effort recursive
+`File.deleteRecursively` for folders/non-media (scoped storage limits non-owned non-media); network adds
+`NetworkDrives.delete(uri, isDir)` — SMB `rm`/`rmdir(recursive)`, FTP/FTPS and SFTP recurse folder-by-folder.
+Drop It can now send network files: `NetworkDrives.sizeOf()`/`openInput()` (self-closing per-protocol streams
+reusing the Smb/Ftp/Sftp data-source patterns), `DropIt.describe`/`send` branch on scheme; folders can't be
+sent (files only). Built green; verified on device (internal + network drives) by the user. Commits dd56e11
+(Video pin+Drop It), 559e2e2 (internal), 5ee2644 (network) on feature/browse-multiselect.
