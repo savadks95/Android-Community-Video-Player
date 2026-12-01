@@ -219,51 +219,67 @@ fun VideoTab(modifier: Modifier = Modifier) {
             else Toast.makeText(context, "Deleting needs Android 11 or newer.", Toast.LENGTH_SHORT).show()
         }
     }
+    // Multi-select → Drop It: hand the chosen files' URIs to the sender screen, like a folder long-press does.
+    var sending by remember { mutableStateOf<List<String>?>(null) }
+    val toSend = sending
+    if (toSend != null) {
+        DropItScreen(toSend, onExit = { sending = null; selection = emptySet() }, modifier)
+        return
+    }
     BackHandler(selectionMode) { selection = emptySet() }
 
-    LazyVerticalGrid(
-        GridCells.Adaptive(110.dp), modifier, contentPadding = bottomPad,
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item(key = "hero", span = full) {
-            if (selectionMode) SelectionBar(selection.size, onDelete = ::deleteSelected, onCancel = { selection = emptySet() })
-            else if (continuing.isNotEmpty()) VideoHero(continuing, videos.orEmpty(), art)
-            else BrandHeader("Videos", "Every video on this phone, newest first")
-        }
-        val list = videos
-        when {
-            !access -> item(span = full) { AccessGate() }
-            list == null -> item(span = full) { LoadingRow() }
-            list.isEmpty() -> item(span = full) { EmptyState("No videos found", "Videos you record or download appear here.") }
-            else -> {
-                // Keyed, so the field keeps focus and the keyboard while the grid below it filters.
-                item(key = "search", span = full) {
-                    SearchField(query, { query = it }, "Search videos", Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
-                }
-                val matches = shown.orEmpty()
-                item(key = "all", span = full) {
-                    SectionTitle(
-                        if (query.isBlank()) "All videos · ${list.size}" else "Matches · ${matches.size}",
-                        Modifier.padding(start = 8.dp, top = 4.dp),
-                    )
-                }
-                if (matches.isEmpty()) item(key = "none", span = full) { EmptyState("No matches", "No video title contains “${query.trim()}”.") }
-                gridItems(matches, key = { it.path }) { v ->
-                    VideoTile(
-                        v, art[v.uri]?.poster, progress[v.uri], v.uri == framed,
-                        checked = v.path in selection, selectionMode = selectionMode,
-                        onClick = {
-                            if (selectionMode) {
-                                selection = if (v.path in selection) selection - v.path else selection + v.path
-                            } else {
-                                selected = v.uri
-                                // Plays on through the rest of its folder, like opening it from the folder did.
-                                val folder = list.filter { File(it.path).parent == File(v.path).parent }.sortedBy { it.title.lowercase() }
-                                context.play(folder, folder.indexOf(v))
-                            }
-                        },
-                        onLongClick = { selection = selection + v.path },
-                    )
+    Column(modifier) {
+        // Pinned above the grid, not a scrolling item: the action bar stays put while the grid scrolls, and the
+        // grid's own top item keeps a stable height so entering/leaving selection doesn't shift the scroll.
+        if (selectionMode) SelectionBar(
+            selection.size,
+            onSend = { sending = videos.orEmpty().filter { it.path in selection }.map { it.uri } },
+            onDelete = ::deleteSelected,
+            onCancel = { selection = emptySet() },
+        )
+        LazyVerticalGrid(
+            GridCells.Adaptive(110.dp), Modifier.weight(1f), contentPadding = bottomPad,
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "hero", span = full) {
+                if (continuing.isNotEmpty()) VideoHero(continuing, videos.orEmpty(), art)
+                else BrandHeader("Videos", "Every video on this phone, newest first")
+            }
+            val list = videos
+            when {
+                !access -> item(span = full) { AccessGate() }
+                list == null -> item(span = full) { LoadingRow() }
+                list.isEmpty() -> item(span = full) { EmptyState("No videos found", "Videos you record or download appear here.") }
+                else -> {
+                    // Keyed, so the field keeps focus and the keyboard while the grid below it filters.
+                    item(key = "search", span = full) {
+                        SearchField(query, { query = it }, "Search videos", Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                    }
+                    val matches = shown.orEmpty()
+                    item(key = "all", span = full) {
+                        SectionTitle(
+                            if (query.isBlank()) "All videos · ${list.size}" else "Matches · ${matches.size}",
+                            Modifier.padding(start = 8.dp, top = 4.dp),
+                        )
+                    }
+                    if (matches.isEmpty()) item(key = "none", span = full) { EmptyState("No matches", "No video title contains “${query.trim()}”.") }
+                    gridItems(matches, key = { it.path }) { v ->
+                        VideoTile(
+                            v, art[v.uri]?.poster, progress[v.uri], v.uri == framed,
+                            checked = v.path in selection, selectionMode = selectionMode,
+                            onClick = {
+                                if (selectionMode) {
+                                    selection = if (v.path in selection) selection - v.path else selection + v.path
+                                } else {
+                                    selected = v.uri
+                                    // Plays on through the rest of its folder, like opening it from the folder did.
+                                    val folder = list.filter { File(it.path).parent == File(v.path).parent }.sortedBy { it.title.lowercase() }
+                                    context.play(folder, folder.indexOf(v))
+                                }
+                            },
+                            onLongClick = { selection = selection + v.path },
+                        )
+                    }
                 }
             }
         }
@@ -311,15 +327,20 @@ private fun VideoTile(
     }
 }
 
-/** The Video tab's action bar while tiles are selected for deletion. */
+/** The Video tab's action bar while tiles are selected: send them with Drop It, or delete them. */
 @Composable
-private fun SelectionBar(count: Int, onDelete: () -> Unit, onCancel: () -> Unit) {
+private fun SelectionBar(count: Int, onSend: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("$count selected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text("$count selected", style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
         TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onSend, enabled = count > 0) {
+            Icon(Icons.Rounded.WifiTethering, null, Modifier.size(18.dp), tint = Cinema.AccentText)
+            Spacer(Modifier.width(4.dp))
+            Text("Drop It", color = Cinema.AccentText)
+        }
         TextButton(onClick = onDelete, enabled = count > 0) {
             Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = Cinema.Danger)
             Spacer(Modifier.width(4.dp))
