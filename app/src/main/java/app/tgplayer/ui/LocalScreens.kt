@@ -86,6 +86,7 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -327,24 +328,33 @@ private fun VideoTile(
     }
 }
 
-/** The Video tab's action bar while tiles are selected: send them with Drop It, or delete them. */
+/**
+ * Action bar shown while tiles/rows are selected: Drop It, optionally Hide (Browse only), and Delete. With the
+ * extra Hide action the three buttons go icon-only so four controls plus the count still fit a phone's width.
+ */
 @Composable
-private fun SelectionBar(count: Int, onSend: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+private fun SelectionBar(count: Int, onSend: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit, onHide: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("$count selected", style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
         TextButton(onClick = onCancel) { Text("Cancel") }
-        TextButton(onClick = onSend, enabled = count > 0) {
-            Icon(Icons.Rounded.WifiTethering, null, Modifier.size(18.dp), tint = Cinema.AccentText)
-            Spacer(Modifier.width(4.dp))
-            Text("Drop It", color = Cinema.AccentText)
-        }
-        TextButton(onClick = onDelete, enabled = count > 0) {
-            Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = Cinema.Danger)
-            Spacer(Modifier.width(4.dp))
-            Text("Delete", color = Cinema.Danger)
+        if (onHide == null) {
+            TextButton(onClick = onSend, enabled = count > 0) {
+                Icon(Icons.Rounded.WifiTethering, null, Modifier.size(18.dp), tint = Cinema.AccentText)
+                Spacer(Modifier.width(4.dp))
+                Text("Drop It", color = Cinema.AccentText)
+            }
+            TextButton(onClick = onDelete, enabled = count > 0) {
+                Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = Cinema.Danger)
+                Spacer(Modifier.width(4.dp))
+                Text("Delete", color = Cinema.Danger)
+            }
+        } else {
+            IconButton(onClick = onSend, enabled = count > 0) { Icon(Icons.Rounded.WifiTethering, "Drop It", tint = Cinema.AccentText) }
+            IconButton(onClick = onHide, enabled = count > 0) { Icon(Icons.Rounded.VisibilityOff, "Hide", tint = Cinema.Text) }
+            IconButton(onClick = onDelete, enabled = count > 0) { Icon(Icons.Rounded.Delete, "Delete", tint = Cinema.Danger) }
         }
     }
 }
@@ -626,7 +636,7 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     }
     val current = dir
     if (current != null && access) {
-        FileBrowser(File(current), roots.map { it.second.path }, onNavigate = { dir = it }, onDrop = { dropIt = listOf(it) }, modifier)
+        FileBrowser(File(current), roots.map { it.second.path }, onNavigate = { dir = it }, onSend = { dropIt = it }, modifier)
         return
     }
     if (jellyfin) {
@@ -896,53 +906,127 @@ internal fun LibraryToggle(folderUri: String) {
     }
 }
 
-/** Folder view: subfolders, then playable files. Playing a file queues the rest of the folder; long-press sends it with Drop It. */
+/**
+ * Folder view: subfolders, then playable files. Tapping a file queues the rest of the folder. Long-press enters
+ * multi-select; the pinned bar then sends the selection with Drop It, hides it from Browse and the media lists, or
+ * deletes it (media files via the system dialog, folders and other files best-effort). Hidden items are filtered
+ * out here and unhidden from More → Hidden folders. [onSend] hands file URIs to the Drop It screen.
+ */
 @Composable
-private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) -> Unit, onDrop: (String) -> Unit, modifier: Modifier) {
+private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) -> Unit, onSend: (List<String>) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val up: () -> Unit = { onNavigate(if (dir.path in roots) null else dir.parent) }
-    BackHandler(onBack = up)
-    val entries by produceState<List<Entry>?>(null, dir.path) { value = LocalMedia.list(dir, Settings.showHiddenFiles) }
-    val media = entries.orEmpty().mapNotNull { it.item }
-    var excluded by remember { mutableStateOf(Settings.excludedFolders.toSet()) }
-    LazyColumn(modifier, contentPadding = bottomPad) {
-        item { BackHeader(dir.name.ifEmpty { dir.path }, dir.path, up) { LibraryToggle(Uri.fromFile(dir).toString()) } }
-        val list = entries
-        when {
-            list == null -> item { LoadingRow() }
-            list.isEmpty() -> item { EmptyState("Nothing playable here", "This folder has no media files or subfolders.") }
-            else -> items(list, key = { it.file.path }) { e ->
-                val item = e.item
-                if (item == null) {
-                    val hidden = e.file.path in excluded
-                    ListRow(
-                        e.file.name,
-                        if (hidden) "Hidden from Videos & Music · long-press to show" else null,
-                        { onNavigate(e.file.path) },
-                        onLongClick = {
-                            excluded = if (hidden) excluded - e.file.path else excluded + e.file.path
-                            Settings.excludedFolders = excluded.toList()
-                            AppEvents.resumed.value++ // re-scan the Videos/Music grids
-                            Toast.makeText(context, if (hidden) "Folder shown again" else "“${e.file.name}” hidden from Videos & Music", Toast.LENGTH_SHORT).show()
-                        },
-                    ) { IconTile(Icons.Rounded.Folder, paletteFor(e.file.name), 44.dp) }
-                } else {
-                    ListRow(
-                        e.file.name, formatSize(item.sizeBytes), { context.play(media, media.indexOf(item)) },
-                        onLongClick = { onDrop(item.uri) },
-                        leading = {
-                            LocalThumb(item.path, item.kind, Modifier.size(width = 78.dp, height = 44.dp).clip(MaterialTheme.shapes.small)) {
-                                Box(Modifier.fillMaxSize().background(paletteFor(item.title)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = 0.5f))
+    var refresh by remember { mutableIntStateOf(0) }
+    val entries by produceState<List<Entry>?>(null, dir.path, refresh) { value = LocalMedia.list(dir, Settings.showHiddenFiles) }
+    val shown = remember(entries, refresh) { entries?.filterNot { LocalMedia.isExcluded(it.file.path) } }
+    val media = shown.orEmpty().mapNotNull { it.item }
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    val selectionMode = selection.isNotEmpty()
+    var confirmDelete by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectionMode) { selection = emptySet() }
+    BackHandler(enabled = !selectionMode, onBack = up)
+
+    // Media files delete through Android's system dialog; afterwards (and for folders/other files) a best-effort
+    // recursive File delete clears what's left. Nothing is removed until the dialog is accepted.
+    val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) scope.launch {
+            withContext(Dispatchers.IO) { selection.forEach { p -> runCatching { File(p).deleteRecursively() } } }
+            selection = emptySet(); refresh++
+        }
+    }
+    fun doDelete() = scope.launch {
+        val targets = selection.map(::File)
+        val files = targets.flatMap { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.toList() else listOf(f) }
+        val uris = LocalMedia.contentUrisFor(context, files.map { it.path })
+        val sender = if (uris.isNotEmpty()) mediaDeleteRequest(context, uris) else null
+        if (sender != null) deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+        else {
+            withContext(Dispatchers.IO) { targets.forEach { runCatching { it.deleteRecursively() } } }
+            selection = emptySet(); refresh++
+        }
+    }
+    fun hideSelected() {
+        val n = selection.size
+        Settings.excludedFolders = (Settings.excludedFolders.toSet() + selection).toList()
+        AppEvents.resumed.value++ // re-scan the Videos/Music grids
+        selection = emptySet(); refresh++
+        Toast.makeText(context, "$n hidden · unhide in More → Hidden folders", Toast.LENGTH_SHORT).show()
+    }
+    fun sendSelected() {
+        val uris = selection.map(::File)
+            .flatMap { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.toList() else listOf(f) }
+            .map { Uri.fromFile(it).toString() }
+        selection = emptySet()
+        onSend(uris)
+    }
+
+    Column(modifier) {
+        if (selectionMode) SelectionBar(
+            selection.size,
+            onSend = ::sendSelected,
+            onDelete = { confirmDelete = true },
+            onCancel = { selection = emptySet() },
+            onHide = ::hideSelected,
+        )
+        LazyColumn(Modifier.weight(1f), contentPadding = bottomPad) {
+            item { BackHeader(dir.name.ifEmpty { dir.path }, dir.path, up) { LibraryToggle(Uri.fromFile(dir).toString()) } }
+            val list = shown
+            when {
+                list == null -> item { LoadingRow() }
+                list.isEmpty() -> item { EmptyState("Nothing playable here", "This folder has no media files or subfolders.") }
+                else -> items(list, key = { it.file.path }) { e ->
+                    val checked = e.file.path in selection
+                    val rowMod = if (checked) Modifier.background(Cinema.AccentFill.copy(alpha = 0.18f), RoundedCornerShape(12.dp)) else Modifier
+                    val toggle = { selection = if (checked) selection - e.file.path else selection + e.file.path }
+                    val item = e.item
+                    if (item == null) {
+                        ListRow(
+                            e.file.name, null,
+                            onClick = { if (selectionMode) toggle() else onNavigate(e.file.path) },
+                            modifier = rowMod,
+                            onLongClick = { selection = selection + e.file.path },
+                            trailing = { if (selectionMode) SelectCheck(checked) },
+                        ) { IconTile(Icons.Rounded.Folder, paletteFor(e.file.name), 44.dp) }
+                    } else {
+                        ListRow(
+                            e.file.name, formatSize(item.sizeBytes),
+                            onClick = { if (selectionMode) toggle() else context.play(media, media.indexOf(item)) },
+                            modifier = rowMod,
+                            onLongClick = { selection = selection + e.file.path },
+                            trailing = { if (selectionMode) SelectCheck(checked) },
+                            leading = {
+                                LocalThumb(item.path, item.kind, Modifier.size(width = 78.dp, height = 44.dp).clip(MaterialTheme.shapes.small)) {
+                                    Box(Modifier.fillMaxSize().background(paletteFor(item.title)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = 0.5f))
+                                    }
                                 }
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
             }
         }
     }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${selection.size} item${if (selection.size == 1) "" else "s"}?") },
+            text = { Text("Selected files are removed from this phone. Folders and everything inside them are deleted too. This can't be undone.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; doDelete() }) { Text("Delete", color = Cinema.Danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            containerColor = Cinema.PanelHigh,
+        )
+    }
 }
+
+/** Selection tick for a Browse row: filled amber when chosen, a dim ring otherwise. */
+@Composable
+private fun SelectCheck(checked: Boolean) = Icon(
+    if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+    if (checked) "Selected" else "Not selected",
+    tint = if (checked) Cinema.AccentText else Cinema.TextDim,
+)
 
 /** Paste/type a link and play it; recent links are kept. */
 @OptIn(ExperimentalMaterial3Api::class)

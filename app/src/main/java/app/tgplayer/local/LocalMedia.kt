@@ -109,9 +109,29 @@ object LocalMedia {
         return LocalItem(f.path, f.nameWithoutExtension, kind, f.length(), f.lastModified())
     }
 
-    /** True if [path] is inside a user-excluded folder (hidden from the Videos/Music lists). */
+    /** True if [path] is a user-hidden folder/file, or sits inside one (kept out of Videos/Music and Browse). */
     fun isExcluded(path: String): Boolean =
-        app.tgplayer.data.Settings.excludedFolders.any { path.startsWith(it.trimEnd('/') + "/") }
+        app.tgplayer.data.Settings.excludedFolders.any { val e = it.trimEnd('/'); path == e || path.startsWith("$e/") }
+
+    /**
+     * MediaStore `content://` URIs for the media files at [paths] that the app can see, for a system delete
+     * request. Non-media files aren't visible under the media permissions, so they come back empty (deleted
+     * best-effort by the caller as plain files). Blocking I/O.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun contentUrisFor(context: Context, paths: Collection<String>): List<Uri> = withContext(Dispatchers.IO) {
+        if (paths.isEmpty()) return@withContext emptyList()
+        val wanted = paths.toHashSet()
+        buildList {
+            for (base in listOf(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)) {
+                context.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        if (c.getString(1) in wanted) add(ContentUris.withAppendedId(base, c.getLong(0)))
+                    }
+                }
+            }
+        }
+    }
 
     /** Every video on the phone (MediaStore), newest first, for the Video tab's grid. */
     suspend fun allVideos(context: Context): List<LocalItem> = withContext(Dispatchers.IO) {

@@ -2,6 +2,7 @@ package app.tgplayer.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +62,12 @@ fun MoreScreen(modifier: Modifier = Modifier) {
     if (showLicences) {
         BackHandler { showLicences = false }
         LicencesScreen(onBack = { showLicences = false }, modifier)
+        return
+    }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    if (showHidden) {
+        BackHandler { showHidden = false }
+        HiddenFoldersScreen(onBack = { showHidden = false }, modifier)
         return
     }
 
@@ -134,6 +144,11 @@ fun MoreScreen(modifier: Modifier = Modifier) {
 
         item { Group("Files") }
         item { Toggle("Show hidden files", "Include folders and files whose names start with a dot", Settings::showHiddenFiles) }
+        item {
+            ActionRow("Hidden folders", "Folders and files you hid from Browse and the Videos & Music lists") {
+                showHidden = true
+            }
+        }
 
         message?.let { item { Text(it, Modifier.padding(vertical = 10.dp), color = Cinema.AccentText, style = MaterialTheme.typography.bodySmall) } }
 
@@ -186,6 +201,32 @@ private fun LicencesScreen(onBack: () -> Unit, modifier: Modifier) {
             // Section headings are "====…\n== Title" paragraphs in the notices file.
             if (p.startsWith("====") && "\n== " in p) Group(p.substringAfter("\n== "))
             else Text(p, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
+        }
+    }
+}
+
+/** Manage the folders and files hidden from Browse and the media lists: each can be shown again. */
+@Composable
+private fun HiddenFoldersScreen(onBack: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    var hidden by remember { mutableStateOf(Settings.excludedFolders) }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+        item { BackHeader("Hidden folders", "Hidden from Browse and the Videos & Music lists", onBack) }
+        if (hidden.isEmpty()) item { EmptyState("Nothing hidden", "Long-press items in Browse and tap Hide to keep them out of the lists.") }
+        items(hidden, key = { it }) { entry ->
+            ListRow(
+                entry.trimEnd('/').substringAfterLast('/').ifEmpty { entry },
+                entry,
+                onClick = {},
+                trailing = {
+                    TextButton(onClick = {
+                        Settings.excludedFolders = Settings.excludedFolders.filterNot { it == entry }
+                        hidden = Settings.excludedFolders
+                        AppEvents.resumed.value++ // re-scan the Videos/Music grids
+                        Toast.makeText(context, "Shown again", Toast.LENGTH_SHORT).show()
+                    }) { Text("Unhide") }
+                },
+            ) { IconTile(Icons.Rounded.VisibilityOff, Cinema.AccentWarm, 44.dp) }
         }
     }
 }
