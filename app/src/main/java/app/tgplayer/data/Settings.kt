@@ -68,18 +68,29 @@ object Settings {
     val playerIntentKey: String
         get() = prefs.getString("player_intent_key", null)
             ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("player_intent_key", it).apply() }
-    /** Network drives added in Browse, as a JSON array ([app.tgplayer.local.NetworkDrives] reads it). */
+    /** Network drives added in Browse, as a JSON array ([app.tgplayer.local.NetworkDrives] reads it); the
+     *  passwords inside are encrypted at rest ([SecretBox]). Values written before this are read as plaintext
+     *  and re-encrypted on the next write. */
     var networkDrivesJson: String
-        get() = prefs.getString("network_drives", "[]").orEmpty()
-        set(value) = prefs.edit().putString("network_drives", value).apply()
-    /** The signed-in Jellyfin server as JSON ([Jellyfin.server]), "" when none. */
+        get() = SecretBox.decrypt(prefs.getString("network_drives", "[]").orEmpty())
+        set(value) = prefs.edit().putString("network_drives", if (value.isEmpty()) "" else SecretBox.encrypt(value)).apply()
+    /** The signed-in Jellyfin server as JSON ([Jellyfin.server]), "" when none; the token is encrypted at rest ([SecretBox]). */
     var jellyfinJson: String
-        get() = prefs.getString("jellyfin", "").orEmpty()
-        set(value) = prefs.edit().putString("jellyfin", value).apply()
+        get() = SecretBox.decrypt(prefs.getString("jellyfin", "").orEmpty())
+        set(value) = prefs.edit().putString("jellyfin", if (value.isEmpty()) "" else SecretBox.encrypt(value)).apply()
     /** This install's id towards Jellyfin, so the server lists it as one device across sign-ins. */
     var jellyfinDeviceId: String
         get() = prefs.getString("jellyfin_device_id", "").orEmpty()
         set(value) = prefs.edit().putString("jellyfin_device_id", value).apply()
+    /** Files picked from Google Drive and other cloud apps via the system picker ([app.tgplayer.local.CloudFiles]):
+     *  a JSON array of content:// URIs + display names. The OS holds the actual (persisted) read grant. */
+    var driveFilesJson: String
+        get() = prefs.getString("drive_files", "[]").orEmpty()
+        set(value) = prefs.edit().putString("drive_files", value).apply()
+    /** "Don't show again" for the Google Drive responsibility notice ([app.tgplayer.ui.DismissibleNotice]). */
+    var driveNoticeAck by bool("drive_notice_ack", false)
+    /** "Don't show again" for the "a Drive file downloads fully before it plays" heads-up. */
+    var driveDownloadNoticeAck by bool("drive_download_notice_ack", false)
     /** Folders the Library scans: file:// and smb:// URIs. */
     var libraryFolders: List<String>
         get() = prefs.getString("library_folders", "").orEmpty().split('\n').filter { it.isNotBlank() }

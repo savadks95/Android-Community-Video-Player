@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import app.tgplayer.ui.AccountSafetyNotice
 import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.LogoMark
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +71,7 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var changingNumber by remember { mutableStateOf(false) }
+    var safetyAck by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state?.javaClass) { error = null }
 
     fun submit(request: TdApi.Function<TdApi.Ok>) {
@@ -141,6 +143,7 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
             Text(it, color = MaterialTheme.colorScheme.error)
         }
     }
+    if (!safetyAck) AccountSafetyNotice("Telegram", onContinue = { safetyAck = true })
 }
 
 /** Country dropdown (type to filter by name or code) above the number; starts on the current IP's country. */

@@ -1,7 +1,7 @@
 ---
 tags: [entity, data, integrations, tdlib]
 sources: [app/src/main/java/app/tgplayer/data, app/src/main/java/app/tgplayer/local, app/src/main/java/app/tgplayer/Telegram.kt, app/src/main/java/org/drinkless/tdlib/Client.java]
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # Data & integrations (`app.tgplayer.data` + `.local` + TDLib)
@@ -14,8 +14,11 @@ updated: 2026-11-27
   `version: StateFlow<Int>` (Store.kt:28,247) so Compose re-queries.
 - **SharedPreferences** — `Settings` (one `"settings"` file): scalar delegates
   + hand-serialized blobs (`recentUrls`/`libraryFolders` newline-joined;
-  `networkDrivesJson`/`jellyfinJson` raw JSON). `TelegramLock` uses a separate
-  file; stores only a PBKDF2-HMAC-SHA256 hash (150k iters) + lockout backoff.
+  `networkDrivesJson`/`jellyfinJson`/`driveFilesJson` raw JSON). The secret-bearing
+  ones (`jellyfinJson` token, `networkDrivesJson` passwords) are encrypted at rest via
+  `SecretBox` (AES-256-GCM, AndroidKeyStore; `enc1:` marker, legacy plaintext auto-migrates
+  on next write). `TelegramLock` uses a separate file; stores only a PBKDF2-HMAC-SHA256
+  hash (150k iters) + lockout backoff.
 - **Flat files + JSON** — `MediaLibrary` under `filesDir/library/`: `files.txt`
   (TAB `uri\tms\tname`), `matches.json`, `telegram.json` cursors, `tmdb/` cache.
   Catalog held as `MutableStateFlow<Catalog?>`; `Catalog` derives
@@ -46,6 +49,12 @@ updated: 2026-11-27
   [[lan-mdns]] memory). MediaStore writes to `Download/Drop It`. Sends local
   (`file://` / content) **and** network files; `describe`/`send` branch on scheme
   and read network sources via `NetworkDrives.sizeOf`/`openInput`.
+- **Cloud files (SAF)** — `CloudFiles` (`.local`): files the user picks from Google Drive
+  and other providers through the system picker (`ActivityResultContracts.OpenMultipleDocuments`),
+  with a persisted read grant (`takePersistableUriPermission`). Kept as `content://` URI + name
+  in `Settings.driveFilesJson`; played through Media3's `DefaultDataSource` like any content URI
+  (`RoutingDataSource` `else` branch). No OAuth/account/API key — deliberately the free path;
+  in-app folder browsing would need the restricted `drive.readonly` scope + Google verification/CASA.
 
 ## Threading invariants
 

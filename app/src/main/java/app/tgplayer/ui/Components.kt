@@ -37,11 +37,17 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -222,6 +228,65 @@ fun <T> PillTabs(options: List<T>, selected: T, label: (T) -> String, onSelect: 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = MaterialTheme.typography.titleMedium, color = Cinema.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * Polite heads-up shown before an account sign-in (Telegram, Google Drive): TG Player is an
+ * independent app that uses the service's own official login, and can't be responsible if that
+ * service ever limits or blocks an account. Reassuring on purpose — it informs, it doesn't scare off.
+ * One button when [onCancel] is null (just acknowledge and go on), two when a sign-in can be called off.
+ */
+@Composable
+fun AccountSafetyNotice(service: String, onContinue: () -> Unit, onCancel: (() -> Unit)? = null) {
+    AlertDialog(
+        onDismissRequest = onCancel ?: onContinue,
+        title = { Text("Before you sign in") },
+        text = {
+            Text(
+                "TG Player signs you in with your own $service account through $service's official login — " +
+                    "your password goes straight to $service, never to us. It's an independent app, not affiliated " +
+                    "with $service, so please keep to $service's terms of use. We can't take responsibility if " +
+                    "$service ever limits, suspends or blocks an account. You're all set to continue — this is just so you know.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onContinue) { Text("Continue") } },
+        dismissButton = onCancel?.let { cancel -> { TextButton(onClick = cancel) { Text("Not now") } } },
+        containerColor = Cinema.PanelHigh,
+    )
+}
+
+/**
+ * A confirm dialog with a "Don't show this again" checkbox. [onConfirm] is given whether the box was ticked,
+ * so the caller can persist a skip; [confirmLabel] is the affirmative button ("I Agree" / "OK"). Used for the
+ * Google Drive notices (the responsibility agreement, and the "downloads fully before it plays" heads-up).
+ */
+@Composable
+fun DismissibleNotice(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: (dontShowAgain: Boolean) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var dontShow by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(body)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.clickable { dontShow = !dontShow }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = dontShow, onCheckedChange = { dontShow = it })
+                    Spacer(Modifier.width(4.dp))
+                    Text("Don't show this again", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(dontShow) }) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        containerColor = Cinema.PanelHigh,
+    )
 }
 
 /** A big number with small units under a dim label ("Watched / 1h 23m"): [parts] are number to unit. */

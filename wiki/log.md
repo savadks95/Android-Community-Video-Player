@@ -331,3 +331,49 @@ Drop It can now send network files: `NetworkDrives.sizeOf()`/`openInput()` (self
 reusing the Smb/Ftp/Sftp data-source patterns), `DropIt.describe`/`send` branch on scheme; folders can't be
 sent (files only). Built green; verified on device (internal + network drives) by the user. Commits dd56e11
 (Video pin+Drop It), 559e2e2 (internal), 5ee2644 (network) on feature/browse-multiselect.
+
+## [2026-12-02] security | Secrets encrypted at rest (SecretBox) + account-safety sign-in notice
+
+Added `SecretBox` (data/): an AES-256-GCM key in the AndroidKeyStore, encrypt/decrypt of small strings
+with an `enc1:` marker so pre-existing plaintext is read as-is and re-encrypted on the next write. Wired
+transparently into `Settings.jellyfinJson` and `Settings.networkDrivesJson`, so the Jellyfin access token
+and SMB/FTP/SFTP passwords are no longer plaintext in app-private prefs (call sites in Jellyfin.kt /
+NetworkDrives.kt unchanged). Platform crypto only — no new dependency or licence notice. Protects data at
+rest only; the debug signing key and root-at-runtime stay the dominant risks (see security.md). The
+forthcoming Google Drive refresh token will reuse SecretBox. Also added `AccountSafetyNotice`
+(Components.kt): a polite, non-blocking sign-in disclaimer (independent app, uses the service's own login,
+not responsible if an account is limited/blocked), shown on the Telegram `LoginScreen` and reused for the
+Google Drive sign-in. compileDebugKotlin green; the encrypt round-trip is device-only (no AndroidKeyStore
+on the JVM), not yet run on device. Not committed; branch CodeOptimization.
+
+## [2026-12-02] feature | Google Drive (and cloud) source via Storage Access Framework
+
+Added a "Google Drive" source to the Browse tab. Chose the **free, zero-config** path after confirming
+(web search, Dec 2026) that in-app folder browsing needs the restricted `drive.readonly` scope, which for a
+**public Play Store** app triggers Google OAuth verification + a likely annual CASA security assessment
+(~$500–$4,500/yr to a third-party assessor; a client-only/no-backend exemption may apply but is unconfirmed).
+`drive.file` + the web Picker avoids cost but can't read a picked folder's existing contents and is a clunky
+WebView on Android. So instead used the **Storage Access Framework**: `CloudFiles` (`.local`) launches
+`ActivityResultContracts.OpenMultipleDocuments(["video/*","audio/*"])`, takes a persistable read grant, and
+stores `content://` URI + display name in `Settings.driveFilesJson`. New `DriveScreen` (CloudScreens.kt,
+mirrors JellyfinScreen/NetworkBrowser) lists them, plays via `PlayerActivity.intent` (content:// already
+handled by `RoutingDataSource`→`DefaultDataSource`), long-press removes (releases the grant). BrowseTab gets
+a `drive` state + row. No OAuth, account, API key, Google Cloud project, verification or cost — the official
+Drive app serves the file, so there's also no in-app login and no account-ban exposure (the disclaimer the
+user asked for applies only to the Telegram login, already shipped). Also covers OneDrive/Dropbox/etc. — any
+DocumentsProvider. compileDebugKotlin green. Device-only risks to test: Drive's provider may buffer/seek
+slowly for large video; needs the Google Drive app installed. Not committed; branch CodeOptimization.
+
+## [2026-12-02] feature | Google Drive confirm popups (responsibility + download notice)
+
+Verified on device that the SAF path works but confirmed its two ceilings: you can't add a Drive *folder*
+(Drive's provider doesn't offer SAF tree access) and a Drive file downloads fully before it plays (non-seekable
+provider stream — no progressive streaming). Both would need the restricted `drive.readonly` + Drive REST API,
+which for a public Play Store app means OAuth verification + a possible recurring CASA cost; user chose to keep
+the free SAF path and instead warn the user. Added a reusable `DismissibleNotice` (Components.kt): AlertDialog
+with an "I Agree"/"OK" + Cancel pair and a "Don't show this again" checkbox; `onConfirm` reports the tick so the
+caller persists a skip. Two uses: (1) a responsibility notice gating entry to the Drive screen (BrowseTab row:
+shown unless `Settings.driveNoticeAck`; I Agree → enter, Cancel → stay), (2) a "downloads before it plays"
+heads-up gating playback of a Drive file (DriveScreen: shown unless `Settings.driveDownloadNoticeAck`; OK → play,
+Cancel → not). Supersedes the prior entry's note that only Telegram shows a notice. assembleDebug green; installed
+to phone A142. Not committed; branch CodeOptimization.

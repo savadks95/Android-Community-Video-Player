@@ -1,7 +1,7 @@
 ---
 tags: [overview]
 sources: [README.md, app/src/main/AndroidManifest.xml, app/build.gradle.kts]
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # Overview
@@ -14,6 +14,8 @@ for Android phones and Android TV. One player, many sources:
   favourites, watch-later, offline downloads.
 - **Home network** — SMB (Windows/NAS), FTP/FTPS, SFTP; servers auto-discovered.
 - **Jellyfin** — browse server, synced progress, Skip-intro.
+- **Google Drive / cloud** — pick videos & music from Drive, OneDrive, Dropbox etc.
+  via the system picker (Storage Access Framework); no in-app account or login.
 - **Web** — MP4/MKV links, HLS, DASH; downloaded ahead so they don't stall.
 - **Library** — movie/show folders become a Jellyfin-style library with TMDB
   posters, ratings, genres, *Next up*, *Fix match*.
@@ -32,7 +34,9 @@ repeat, 0.5×–3× speed.
   `PlayerActivity` (the player), `PlaybackService` (Media3 session / background
   audio foreground service).
 - Privacy stance: history/favourites/settings stay on device; `allowBackup=false`
-  (TDLib DB holds the Telegram login); no account needed for local playback.
+  (TDLib DB holds the Telegram login); no account needed for local playback. The
+  Jellyfin token and drive passwords are encrypted at rest (`SecretBox`, AES-256-GCM
+  via AndroidKeyStore) — see [[security]].
 
 ## Key constraints (from manifest / build)
 

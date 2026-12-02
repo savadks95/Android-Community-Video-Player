@@ -1,7 +1,7 @@
 ---
 tags: [security]
-sources: [app/src/main/AndroidManifest.xml, app/src/main/java/app/tgplayer/local/DropIt.kt, app/src/main/java/app/tgplayer/player/CastServer.kt, app/src/main/java/app/tgplayer/player/PlaybackService.kt, app/src/main/java/app/tgplayer/player/PlayerActivity.kt, app/src/main/java/app/tgplayer/data/Jellyfin.kt, app/build.gradle.kts]
-updated: 2026-11-28
+sources: [app/src/main/AndroidManifest.xml, app/src/main/java/app/tgplayer/local/DropIt.kt, app/src/main/java/app/tgplayer/player/CastServer.kt, app/src/main/java/app/tgplayer/player/PlaybackService.kt, app/src/main/java/app/tgplayer/player/PlayerActivity.kt, app/src/main/java/app/tgplayer/data/Jellyfin.kt, app/src/main/java/app/tgplayer/data/SecretBox.kt, app/src/main/java/app/tgplayer/data/Settings.kt, app/build.gradle.kts]
+updated: 2026-12-02
 ---
 
 # Security
@@ -13,7 +13,7 @@ the 2026-11-27 audit and the SSRF-via-redirect fix in `StreamCache.open()` (f0fe
 
 | Surface | Why it holds | Where |
 |---|---|---|
-| Stored secrets | Drive passwords, Jellyfin token, TDLib login in app-private storage; `allowBackup="false"`; nothing sensitive logged | AndroidManifest.xml, `NetworkDrives.kt`, `Jellyfin.kt` |
+| Stored secrets | Jellyfin token + drive passwords encrypted at rest (AES-256-GCM, AndroidKeyStore) via `SecretBox`; TDLib login in app-private storage; `allowBackup="false"`; nothing sensitive logged | `SecretBox.kt`, `Settings.kt`, AndroidManifest.xml |
 | App lock | salted PBKDF2, constant-time compare | `TelegramLock.kt` |
 | TLS | no trust-all TrustManager / HostnameVerifier anywhere | grep, whole app |
 | SQL | bound parameters | `Store.kt` |
@@ -37,6 +37,19 @@ the 2026-11-27 audit and the SSRF-via-redirect fix in `StreamCache.open()` (f0fe
   private extras (Telegram chat/message, playlist, open-only) from any app. Now every in-app intent
   carries `Settings.playerIntentKey` (random, app-private, survives restarts); `dropForeignExtras`
   clears extras on any intent without it, leaving only the VIEW data URI.
+
+## Changed 2026-12-02
+
+- **Secrets encrypted at rest.** The Jellyfin access token and network-drive passwords were in plain
+  app-private prefs (readable on a rooted phone, from a dumped backup, or via `adb run-as` on a *debug*
+  build). Now encrypted with an AES-256-GCM key held in the AndroidKeyStore (`SecretBox`), applied
+  transparently at the `Settings.jellyfinJson` / `Settings.networkDrivesJson` boundary — call sites
+  unchanged. Pre-existing plaintext values are read as-is and re-encrypted on the next write (marker
+  prefix `enc1:`). Limits: protects data **at rest** only — root at runtime can use the key, and an
+  update signed with the debug key runs as the same app and reads it anyway (see the signing-key item
+  below, which dominates). The same `SecretBox` will hold the Google Drive token. Verified: compiles;
+  the encrypt/decrypt round-trip is device-only (no AndroidKeyStore on the JVM) — sign in, force-stop,
+  reopen.
 
 ## Open (owner decisions / accepted)
 

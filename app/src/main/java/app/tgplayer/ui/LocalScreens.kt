@@ -75,6 +75,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lan
@@ -622,6 +623,8 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     var network by remember { mutableStateOf(false) }
     var netDir by rememberSaveable { mutableStateOf<String?>(null) }
     var jellyfin by rememberSaveable { mutableStateOf(false) }
+    var drive by rememberSaveable { mutableStateOf(false) }
+    var driveNotice by remember { mutableStateOf(false) }
     var dropIt by rememberSaveable { mutableStateOf<List<String>?>(null) } // files to start with when open
     var jellyfinSignIn by remember { mutableStateOf(false) }
     var drives by remember { mutableStateOf(NetworkDrives.all()) }
@@ -641,6 +644,10 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     }
     if (jellyfin) {
         JellyfinScreen(onExit = { jellyfin = false }, modifier)
+        return
+    }
+    if (drive) {
+        DriveScreen(onExit = { drive = false }, modifier)
         return
     }
     val net = netDir
@@ -669,6 +676,11 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
             ) { IconTile(Icons.Rounded.Dns, Brush.linearGradient(listOf(Color(0xFFAA5CC3), Color(0xFF00A4DC)))) }
         }
         item {
+            ListRow("Google Drive", "Play videos and music from your cloud storage", { if (Settings.driveNoticeAck) drive = true else driveNotice = true }) {
+                IconTile(Icons.Rounded.Cloud, Brush.linearGradient(listOf(Color(0xFF1FA463), Color(0xFFFFCF34))))
+            }
+        }
+        item {
             ListRow("Drop It", "Send files to phones nearby on the same Wi-Fi", { dropIt = emptyList() }) {
                 IconTile(Icons.Rounded.WifiTethering, Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFE8457A))))
             }
@@ -690,6 +702,13 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
             ListRow("Add network drive", "A shared folder on a PC or NAS (SMB), or an FTP server", { addDrive = true }) { IconTile(Icons.Rounded.Add, Cinema.Accent, tint = Cinema.OnAccent) }
         }
     }
+    if (driveNotice) DismissibleNotice(
+        "Before you use Google Drive",
+        "TG Player plays videos and music you pick from Google Drive and other cloud apps through Android's own file picker. It's an independent app — please follow each service's terms of use. We can't take responsibility for any account issues, data loss or charges that come from accessing your cloud files.",
+        "I Agree",
+        onConfirm = { dont -> if (dont) Settings.driveNoticeAck = true; driveNotice = false; drive = true },
+        onCancel = { driveNotice = false },
+    )
     if (network) NetworkSheet(onDismiss = { network = false })
     if (jellyfinSignIn) JellyfinSignInSheet(onDismiss = { jellyfinSignIn = false }, onSignedIn = { jellyfinSignIn = false; jellyfin = true })
     if (addDrive) AddDriveSheet(onDismiss = { addDrive = false }, onAdded = { d -> addDrive = false; drives = NetworkDrives.all(); netDir = d.root.toString() })
