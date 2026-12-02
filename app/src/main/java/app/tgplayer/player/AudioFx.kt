@@ -101,6 +101,22 @@ object AudioFx {
         }
     }
 
+    /** Gains of the "Voice" preset (boosts the ~1-4 kHz speech range). */
+    private val voiceGains get() = presets.first { it.first == "Voice" }.second
+
+    /**
+     * One-tap dialogue clarity for video: the "Voice" EQ preset and the night-mode limiter together.
+     * [dialogueClarity] is true only while both are active; [setDialogueClarity] flips both at once. A macro
+     * over the existing controls — no new DSP (see wiki/log.md 2026-12-02).
+     */
+    val dialogueClarity: Boolean
+        get() = Settings.nightMode && eq.enabled && presetName(eq.gains) == "Voice"
+
+    fun setDialogueClarity(on: Boolean) {
+        setNightMode(on)
+        setEq(eq.copy(enabled = on, gains = if (on) voiceGains.copyOf() else eq.gains))
+    }
+
     @Synchronized
     fun setBoost(millibels: Int) {
         boostMb = millibels

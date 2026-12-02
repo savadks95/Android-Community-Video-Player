@@ -377,3 +377,13 @@ shown unless `Settings.driveNoticeAck`; I Agree → enter, Cancel → stay), (2)
 heads-up gating playback of a Drive file (DriveScreen: shown unless `Settings.driveDownloadNoticeAck`; OK → play,
 Cancel → not). Supersedes the prior entry's note that only Telegram shows a notice. assembleDebug green; installed
 to phone A142. Not committed; branch CodeOptimization.
+
+## [2026-12-02] feature | One-tap "Dialogue clarity" audio preset
+
+Reviewed a shared doc proposing a DFX-style audio enhancer for the player. The DSP it recommends for video
+(night-mode DRC + limiter, voice/dialogue boost, loudness boost, EQ) already exists in `AudioFx` /
+`EqualizerProcessor`, so instead of a redundant new engine, added a one-tap macro over the existing controls.
+`AudioFx.setDialogueClarity(on)` flips the "Voice" EQ preset and the night-mode limiter together;
+`AudioFx.dialogueClarity` is true only while both are active. New "Dialogue clarity" Switch in `OptionsSheet`
+(PlayerControls.kt), two-way-synced with the existing Night mode switch. No new DSP, no new dependency.
+assembleDebug green; installed to phone A142. Not committed; branch CodeOptimization.

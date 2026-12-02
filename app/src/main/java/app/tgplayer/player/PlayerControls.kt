@@ -554,6 +554,7 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, host: PlayerHo
     var background by remember { mutableStateOf(Settings.backgroundVideo) }
     var skipSilence by remember { mutableStateOf(Settings.skipSilence) }
     var night by remember { mutableStateOf(Settings.nightMode) }
+    var dialogue by remember { mutableStateOf(AudioFx.dialogueClarity) }
     var matchFps by remember { mutableStateOf(host.matchFrameRate) }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
         SheetTitle("Playback speed")
@@ -580,6 +581,14 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, host: PlayerHo
 
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Text("Dialogue clarity", style = MaterialTheme.typography.titleSmall)
+                Dim("One tap: lift voices and even out loud and quiet parts")
+            }
+            Switch(dialogue, { dialogue = it; AudioFx.setDialogueClarity(it); night = Settings.nightMode }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text("Background play", style = MaterialTheme.typography.titleSmall)
                 Dim("Keep video sound playing after leaving the player")
             }
@@ -599,7 +608,7 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, host: PlayerHo
                 Text("Night mode", style = MaterialTheme.typography.titleSmall)
                 Dim("Even out loud and quiet parts (clearer dialogue)")
             }
-            Switch(night, { night = it; AudioFx.setNightMode(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+            Switch(night, { night = it; AudioFx.setNightMode(it); dialogue = AudioFx.dialogueClarity }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
