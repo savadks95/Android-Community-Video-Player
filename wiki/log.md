@@ -387,3 +387,21 @@ Reviewed a shared doc proposing a DFX-style audio enhancer for the player. The D
 `AudioFx.dialogueClarity` is true only while both are active. New "Dialogue clarity" Switch in `OptionsSheet`
 (PlayerControls.kt), two-way-synced with the existing Night mode switch. No new DSP, no new dependency.
 assembleDebug green; installed to phone A142. Not committed; branch CodeOptimization.
+
+## [2026-12-02] feature | Incognito, clear Continue watching, finished-exclusion
+
+Three history/privacy changes:
+- **Incognito** (first item in More → Privacy): `Settings.incognito`; `Store.saveHistory`/`saveProgress`
+  early-return while it's on, so every caller (player 15-tick checkpoints, onStop, STATE_ENDED, mark-watched,
+  Jellyfin resume sync) writes nothing. Playback leaves no trace; turning it off just resumes recording —
+  nothing to undo, since nothing was written. Resume still *reads* existing positions.
+- **Clear Continue watching** (More submenu): `ContinueWatchingScreen` lists the continue-watching entries
+  (Telegram positions resolved to titles via `Library.message`, plus local/link `history` under 95%) with a
+  per-item checkbox, multi-select and a Delete N action. New `Store.removeProgress(ref)` deletes one Telegram
+  progress row; local reuses `removeHistory`.
+- **Finished → out of Continue watching**: already excluded at ≥95% by `continueWatching()` and replayed from
+  the start (PlayerActivity:254/:343 drop a saved position when fraction ≥ 0.95). Added
+  `onPlaybackStateChanged` → on `STATE_ENDED`, `saveProgress()`, so a file played to the end is reliably
+  marked finished (position = duration) and leaves the list.
+
+assembleDebug green; installed to phone A142. Not committed; branch CodeOptimization.

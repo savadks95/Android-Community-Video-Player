@@ -218,6 +218,11 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playingState = isPlaying
         }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            // Played to the end: record it as finished (position = duration) so it drops out of Continue watching.
+            if (playbackState == Player.STATE_ENDED) saveProgress()
+        }
     }
 
     private fun describe(e: PlaybackException): String = when (e.errorCode) {

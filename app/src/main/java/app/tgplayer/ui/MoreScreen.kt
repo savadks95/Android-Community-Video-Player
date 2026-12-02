@@ -18,12 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tgplayer.BuildConfig
 import app.tgplayer.R
+import app.tgplayer.data.Library
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import app.tgplayer.data.Store
@@ -47,6 +51,7 @@ import app.tgplayer.player.StreamCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty0
 
 /** Settings: playback, network buffering, storage, files, about. */
@@ -70,9 +75,18 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         HiddenFoldersScreen(onBack = { showHidden = false }, modifier)
         return
     }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    if (showHistory) {
+        BackHandler { showHistory = false }
+        ContinueWatchingScreen(onBack = { showHistory = false }, modifier)
+        return
+    }
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
         item { BrandHeader("More", "Settings and storage") }
+
+        item { Group("Privacy") }
+        item { Toggle("Incognito", "Don't save watch history or resume positions while this is on", Settings::incognito) }
 
         item { Group("Appearance") }
         item {
@@ -140,6 +154,9 @@ fun MoreScreen(modifier: Modifier = Modifier) {
             ActionRow("Clear watch history", "Forget positions for local files and links") {
                 scope.launch { Store.clearHistory(); message = "History cleared" }
             }
+        }
+        item {
+            ActionRow("Clear Continue watching", "Pick videos to remove from Continue watching") { showHistory = true }
         }
 
         item { Group("Files") }
@@ -227,6 +244,60 @@ private fun HiddenFoldersScreen(onBack: () -> Unit, modifier: Modifier) {
                     }) { Text("Unhide") }
                 },
             ) { IconTile(Icons.Rounded.VisibilityOff, Cinema.AccentWarm, 44.dp) }
+        }
+    }
+}
+
+private data class ContinueItem(val key: String, val title: String, val fraction: Float, val delete: suspend () -> Unit)
+
+/** Continue-watching entries: Telegram positions (resolved to titles) plus local/link history still under 95%. */
+private suspend fun loadContinueItems(): List<ContinueItem> = withContext(Dispatchers.IO) {
+    val tg = Store.continueWatching().map { p ->
+        val title = runCatching { Library.message(p.ref.chatId, p.ref.messageId)?.title }.getOrNull()
+        ContinueItem("tg:${p.ref.chatId}/${p.ref.messageId}", title?.ifBlank { null } ?: "Telegram video", p.fraction) { Store.removeProgress(p.ref) }
+    }
+    val local = Store.recentHistory(500).filter { !it.watched }.map { h ->
+        ContinueItem("h:${h.uri}", h.title, h.fraction) { Store.removeHistory(h.uri) }
+    }
+    tg + local
+}
+
+/** Clear history: the Continue-watching list with per-item multi-select delete. */
+@Composable
+private fun ContinueWatchingScreen(onBack: () -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<ContinueItem>?>(null) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) { items = loadContinueItems() }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+        item {
+            BackHeader("Clear history", "Remove items from Continue watching", onBack) {
+                if (selected.isNotEmpty()) TextButton(onClick = {
+                    val gone = items.orEmpty().filter { it.key in selected }
+                    scope.launch { gone.forEach { it.delete() }; selected = emptySet(); reload++ }
+                }) { Text("Delete ${selected.size}", color = Cinema.Danger) }
+            }
+        }
+        val list = items
+        when {
+            list == null -> item { LoadingRow() }
+            list.isEmpty() -> item { EmptyState("Nothing to clear", "Videos you're part-way through show up here.") }
+            else -> items(list, key = { it.key }) { ci ->
+                val checked = ci.key in selected
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .clickable { selected = if (checked) selected - ci.key else selected + ci.key }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked, { on -> selected = if (on) selected + ci.key else selected - ci.key })
+                    Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                        Text(ci.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${(ci.fraction * 100).roundToInt()}% watched", style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
+                    }
+                }
+            }
         }
     }
 }

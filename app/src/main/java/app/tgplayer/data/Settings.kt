@@ -13,6 +13,8 @@ object Settings {
 
     /** App colour theme, as an [app.tgplayer.ui.AppTheme] ordinal (0 = Cinema). */
     var theme by int("theme", 0)
+    /** Incognito: while on, no playback history or resume positions are saved ([Store] writes become no-ops). */
+    var incognito by bool("incognito", false)
     /** Streaming cache limit (Telegram + network links), in GB. */
     var cacheLimitGb by int("cache_limit_gb", 5)
     /** Download a network file to disk ahead of playback, so it keeps buffering while paused. */

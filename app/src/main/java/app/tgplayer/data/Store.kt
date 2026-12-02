@@ -74,12 +74,15 @@ object Store {
         val watched get() = fraction >= 0.95f
     }
 
-    suspend fun saveHistory(uri: String, title: String, positionMs: Long, durationMs: Long) = write {
-        insertWithOnConflict("history", null, ContentValues().apply {
-            put("uri", uri); put("title", title)
-            put("position_ms", positionMs); put("duration_ms", durationMs)
-            put("updated_at", System.currentTimeMillis())
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+    suspend fun saveHistory(uri: String, title: String, positionMs: Long, durationMs: Long) {
+        if (Settings.incognito) return // playback while incognito leaves no trace
+        write {
+            insertWithOnConflict("history", null, ContentValues().apply {
+                put("uri", uri); put("title", title)
+                put("position_ms", positionMs); put("duration_ms", durationMs)
+                put("updated_at", System.currentTimeMillis())
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
     }
 
     suspend fun history(uri: String): HistoryEntry? = io {
@@ -98,6 +101,11 @@ object Store {
 
     /** Forget one file's position ("Mark unwatched"). */
     suspend fun removeHistory(uri: String) = write { delete("history", "uri=?", arrayOf(uri)) }
+
+    /** Forget one Telegram item's position (remove it from Continue watching). */
+    suspend fun removeProgress(ref: Ref) = write {
+        delete("progress", "chat_id=? AND message_id=?", arrayOf(ref.chatId.toString(), ref.messageId.toString()))
+    }
 
     suspend fun isSaved(list: SavedList, ref: Ref): Boolean = io {
         db.readableDatabase.rawQuery(
@@ -124,12 +132,15 @@ object Store {
         ).use { c -> buildList { while (c.moveToNext()) add(Ref(c.getLong(0), c.getLong(1))) } }
     }
 
-    suspend fun saveProgress(ref: Ref, positionMs: Long, durationMs: Long) = write {
-        insertWithOnConflict("progress", null, ContentValues().apply {
-            put("chat_id", ref.chatId); put("message_id", ref.messageId)
-            put("position_ms", positionMs); put("duration_ms", durationMs)
-            put("updated_at", System.currentTimeMillis())
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+    suspend fun saveProgress(ref: Ref, positionMs: Long, durationMs: Long) {
+        if (Settings.incognito) return // playback while incognito leaves no trace
+        write {
+            insertWithOnConflict("progress", null, ContentValues().apply {
+                put("chat_id", ref.chatId); put("message_id", ref.messageId)
+                put("position_ms", positionMs); put("duration_ms", durationMs)
+                put("updated_at", System.currentTimeMillis())
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
     }
 
     suspend fun progress(ref: Ref): Progress? = io {
