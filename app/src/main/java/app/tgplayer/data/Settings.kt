@@ -13,6 +13,8 @@ object Settings {
 
     /** App colour theme, as an [app.tgplayer.ui.AppTheme] ordinal (0 = Cinema). */
     var theme by int("theme", 0)
+    /** Now Playing arrangement, as a MusicLayout ordinal (0 = Classic). */
+    var musicLayout by int("music_layout", 0)
     /** Incognito: while on, no playback history or resume positions are saved ([Store] writes become no-ops). */
     var incognito by bool("incognito", false)
     /** Streaming cache limit (Telegram + network links), in GB. */

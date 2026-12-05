@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,6 +83,7 @@ import androidx.media3.cast.MediaRouteButton
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import app.tgplayer.data.Settings
 import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.formatDuration
 import kotlinx.coroutines.Dispatchers
@@ -88,12 +91,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-private enum class MusicSheet { OPTIONS, EQUALIZER, QUEUE }
+private enum class MusicSheet { OPTIONS, EQUALIZER, QUEUE, LAYOUT }
+
+/** Now Playing arrangements the user can pick ([Settings.musicLayout] stores the ordinal). */
+private enum class MusicLayout(val label: String, val blurb: String) {
+    CLASSIC("Classic", "Large cover, full controls"),
+    MINIMAL("Minimal", "Small cover, controls only"),
+    IMMERSIVE("Immersive", "Cover fills the screen"),
+}
 
 /**
  * Now Playing for music: cover art (from the file's tags, else [fallbackArt]) over a blurred copy of itself,
  * title / artist / album, seek bar, shuffle and repeat, and the equalizer, sleep timer, speed and queue.
- * Swipe the cover sideways to skip. Clean-room design; the sheets are the video player's own.
+ * Swipe the cover sideways to skip. The arrangement follows [Settings.musicLayout]. Clean-room design; the
+ * sheets are the video player's own.
  */
 /**
  * A counter bumped on every Player event. Read it in composition to re-read live player state
@@ -123,6 +134,7 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
     var buffered by remember { mutableLongStateOf(0L) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var sheet by remember { mutableStateOf<MusicSheet?>(null) }
+    var layout by remember { mutableStateOf(MusicLayout.entries.getOrElse(Settings.musicLayout) { MusicLayout.CLASSIC }) }
     val timers = remember { PlaybackTimers() }
 
     LaunchedEffect(player) {
@@ -154,93 +166,47 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
     }
     val playing = player.isPlaying
     val buffering = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+    val setFeedback: (String) -> Unit = { feedback = it }
 
     Box(Modifier.fillMaxSize().background(Cinema.Stage)) {
-        // Backdrop: the cover, blurred (Android 12+ can blur), under a dark wash so text stays readable.
-        art?.takeIf { Build.VERSION.SDK_INT >= 31 }?.let {
-            Image(it, null, Modifier.fillMaxSize().blur(70.dp), contentScale = ContentScale.Crop, alpha = 0.55f)
+        if (layout == MusicLayout.IMMERSIVE && art != null) {
+            // Immersive: the cover is the whole backdrop, under scrims so the top bar and docked controls stay readable.
+            Image(art!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent, Color.Black.copy(alpha = 0.88f)))))
+        } else {
+            // Stacked: a blurred copy of the cover (Android 12+ can blur) under a dark wash so text stays readable.
+            art?.takeIf { Build.VERSION.SDK_INT >= 31 }?.let {
+                Image(it, null, Modifier.fillMaxSize().blur(70.dp), contentScale = ContentScale.Crop, alpha = 0.55f)
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Cinema.Stage.copy(alpha = 0.92f)))))
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Cinema.Stage.copy(alpha = 0.92f)))))
 
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = host::close) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp), tint = Color.White) }
-                Text("Now playing", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Cinema.TextDim, textAlign = TextAlign.Center)
-                CompositionLocalProvider(LocalContentColor provides Color.White) { MediaRouteButton() }
-                IconButton(onClick = { sheet = MusicSheet.OPTIONS }) { Icon(Icons.Rounded.MoreVert, "More options", tint = Color.White) }
-            }
+            TopRow(host, onLayout = { sheet = MusicSheet.LAYOUT }, onOptions = { sheet = MusicSheet.OPTIONS })
 
-            Spacer(Modifier.weight(1f))
-            // Cover: swipe left for the next song, right for the previous one.
-            var drag by remember { mutableFloatStateOf(0f) }
-            Box(
-                Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp))
-                    .pointerInput(player) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { drag = 0f },
-                            onDragEnd = {
-                                if (abs(drag) > size.width / 4f) if (drag < 0) player.seekToNext() else player.seekToPrevious()
-                                drag = 0f
-                            },
-                            onHorizontalDrag = { change, amount -> drag += amount; change.consume() },
-                        )
-                    },
-            ) {
-                val a = art
-                if (a != null) Image(a, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else fallbackArt(Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.weight(1f))
-
-            Column(Modifier.fillMaxWidth()) {
-                Text(title, Modifier.basicMarquee(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1)
-                artist?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Cinema.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Cinema.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            Spacer(Modifier.height(14.dp))
-            SeekBar(position, duration, buffered, host.downloadedFraction, null) { player.seekTo(it) }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-                Text(formatDuration((position / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cinema.TextDim)
-                Spacer(Modifier.weight(1f))
-                Text("−" + formatDuration(((duration - position).coerceAtLeast(0) / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cinema.TextDim)
-            }
-
-            // Transport
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                val shuffle = player.shuffleModeEnabled
-                IconButton(onClick = { player.shuffleModeEnabled = !shuffle; feedback = if (shuffle) "Shuffle off" else "Shuffle on" }) {
-                    Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) Cinema.AccentFill else Color.White.copy(alpha = 0.7f))
+            when (layout) {
+                MusicLayout.IMMERSIVE -> {
+                    Spacer(Modifier.weight(1f))
+                    TitleTexts(title, artist, album, showAlbum = true)
+                    Spacer(Modifier.height(14.dp))
+                    SeekArea(position, duration, buffered, host) { player.seekTo(it) }
+                    Transport(player, playing, buffering, shuffle = player.shuffleModeEnabled, repeat = player.repeatMode, setFeedback = setFeedback)
+                    ToolsRow(timers, player.playbackParameters.speed) { sheet = it }
                 }
-                IconButton(onClick = player::seekToPrevious, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(38.dp), tint = Color.White) }
-                Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(Cinema.AccentFill).clickable { if (playing) player.pause() else player.play() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(42.dp), tint = Cinema.OnAccent)
-                    if (buffering) CircularProgressIndicator(Modifier.size(76.dp), color = Cinema.OnAccent.copy(alpha = 0.6f), strokeWidth = 3.dp)
+                else -> {
+                    val compact = layout == MusicLayout.MINIMAL
+                    Spacer(Modifier.weight(1f))
+                    SwipeCover(player, art, title, fallbackArt, Modifier.widthIn(max = if (compact) 300.dp else 420.dp))
+                    Spacer(Modifier.weight(1f))
+                    TitleTexts(title, artist, album, showAlbum = !compact)
+                    Spacer(Modifier.height(14.dp))
+                    SeekArea(position, duration, buffered, host) { player.seekTo(it) }
+                    Transport(player, playing, buffering, shuffle = player.shuffleModeEnabled, repeat = player.repeatMode, setFeedback = setFeedback)
+                    if (!compact) ToolsRow(timers, player.playbackParameters.speed) { sheet = it }
                 }
-                IconButton(onClick = player::seekToNext, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(38.dp), tint = Color.White) }
-                val repeat = player.repeatMode
-                IconButton(onClick = {
-                    val next = when (repeat) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
-                    player.repeatMode = next
-                    feedback = when (next) { Player.REPEAT_MODE_ALL -> "Repeat all"; Player.REPEAT_MODE_ONE -> "Repeat this song"; else -> "Repeat off" }
-                }) {
-                    Icon(
-                        if (repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat",
-                        tint = if (repeat != Player.REPEAT_MODE_OFF) Cinema.AccentFill else Color.White.copy(alpha = 0.7f),
-                    )
-                }
-            }
-
-            // Tools
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Tool(Icons.Rounded.Equalizer, "Equalizer", AudioFx.eq.enabled) { sheet = MusicSheet.EQUALIZER }
-                Tool(Icons.Rounded.Bedtime, if (timers.sleepChoice != 0) "Sleep on" else "Sleep", timers.sleepChoice != 0) { sheet = MusicSheet.OPTIONS }
-                Tool(Icons.Rounded.Speed, "${player.playbackParameters.speed.toString().removeSuffix(".0")}×", player.playbackParameters.speed != 1f) { sheet = MusicSheet.OPTIONS }
-                Tool(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", false) { sheet = MusicSheet.QUEUE }
             }
         }
 
@@ -263,7 +229,128 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) { EqualizerSheet() }
         MusicSheet.QUEUE -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { QueueSheet(player, version) }
+        MusicSheet.LAYOUT -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) {
+            LayoutSheet(layout) { picked -> layout = picked; Settings.musicLayout = picked.ordinal; sheet = null }
+        }
         null -> Unit
+    }
+}
+
+/** Top bar: close, "Now playing", cast, layout picker, more. Shared by every layout. */
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TopRow(host: PlayerHost, onLayout: () -> Unit, onOptions: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = host::close) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp), tint = Color.White) }
+        Text("Now playing", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Cinema.TextDim, textAlign = TextAlign.Center)
+        CompositionLocalProvider(LocalContentColor provides Color.White) { MediaRouteButton() }
+        IconButton(onClick = onLayout) { Icon(Icons.Rounded.ViewAgenda, "Player layout", tint = Color.White) }
+        IconButton(onClick = onOptions) { Icon(Icons.Rounded.MoreVert, "More options", tint = Color.White) }
+    }
+}
+
+/** The cover, swipe left for the next song, right for the previous one. [modifier] caps its width per layout. */
+@Composable
+private fun SwipeCover(player: Player, art: ImageBitmap?, title: String, fallbackArt: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
+    var drag by remember { mutableFloatStateOf(0f) }
+    Box(
+        modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp))
+            .pointerInput(player) {
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = {
+                        if (abs(drag) > size.width / 4f) if (drag < 0) player.seekToNext() else player.seekToPrevious()
+                        drag = 0f
+                    },
+                    onHorizontalDrag = { change, amount -> drag += amount; change.consume() },
+                )
+            },
+    ) {
+        if (art != null) Image(art, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else fallbackArt(Modifier.fillMaxSize())
+    }
+}
+
+/** Title / artist / (optional) album, left-aligned. */
+@Composable
+private fun TitleTexts(title: String, artist: String?, album: String?, showAlbum: Boolean) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, Modifier.basicMarquee(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1)
+        artist?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Cinema.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (showAlbum) album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Cinema.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Seek bar plus the elapsed / remaining times. */
+@Composable
+private fun SeekArea(position: Long, duration: Long, buffered: Long, host: PlayerHost, onSeek: (Long) -> Unit) {
+    SeekBar(position, duration, buffered, host.downloadedFraction, null, onSeek)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+        Text(formatDuration((position / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cinema.TextDim)
+        Spacer(Modifier.weight(1f))
+        Text("−" + formatDuration(((duration - position).coerceAtLeast(0) / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cinema.TextDim)
+    }
+}
+
+/** Shuffle, previous, play/pause, next, repeat. */
+@Composable
+private fun Transport(player: Player, playing: Boolean, buffering: Boolean, shuffle: Boolean, repeat: Int, setFeedback: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { player.shuffleModeEnabled = !shuffle; setFeedback(if (shuffle) "Shuffle off" else "Shuffle on") }) {
+            Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) Cinema.AccentFill else Color.White.copy(alpha = 0.7f))
+        }
+        IconButton(onClick = player::seekToPrevious, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(38.dp), tint = Color.White) }
+        Box(
+            Modifier.size(76.dp).clip(CircleShape).background(Cinema.AccentFill).clickable { if (playing) player.pause() else player.play() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(42.dp), tint = Cinema.OnAccent)
+            if (buffering) CircularProgressIndicator(Modifier.size(76.dp), color = Cinema.OnAccent.copy(alpha = 0.6f), strokeWidth = 3.dp)
+        }
+        IconButton(onClick = player::seekToNext, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(38.dp), tint = Color.White) }
+        IconButton(onClick = {
+            val next = when (repeat) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
+            player.repeatMode = next
+            setFeedback(when (next) { Player.REPEAT_MODE_ALL -> "Repeat all"; Player.REPEAT_MODE_ONE -> "Repeat this song"; else -> "Repeat off" })
+        }) {
+            Icon(
+                if (repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat",
+                tint = if (repeat != Player.REPEAT_MODE_OFF) Cinema.AccentFill else Color.White.copy(alpha = 0.7f),
+            )
+        }
+    }
+}
+
+/** Equalizer, sleep timer, speed, queue. */
+@Composable
+private fun ToolsRow(timers: PlaybackTimers, speed: Float, onSheet: (MusicSheet) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Tool(Icons.Rounded.Equalizer, "Equalizer", AudioFx.eq.enabled) { onSheet(MusicSheet.EQUALIZER) }
+        Tool(Icons.Rounded.Bedtime, if (timers.sleepChoice != 0) "Sleep on" else "Sleep", timers.sleepChoice != 0) { onSheet(MusicSheet.OPTIONS) }
+        Tool(Icons.Rounded.Speed, "${speed.toString().removeSuffix(".0")}×", speed != 1f) { onSheet(MusicSheet.OPTIONS) }
+        Tool(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", false) { onSheet(MusicSheet.QUEUE) }
+    }
+}
+
+/** Pick the Now Playing arrangement; the chosen one is ticked. */
+@Composable
+private fun LayoutSheet(current: MusicLayout, onPick: (MusicLayout) -> Unit) {
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        SheetTitle("Player layout")
+        MusicLayout.entries.forEach { l ->
+            val selected = l == current
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) Cinema.PanelHigh else Color.Transparent)
+                    .clickable { onPick(l) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(l.label, style = MaterialTheme.typography.bodyLarge, color = if (selected) Cinema.AccentText else Color.White)
+                    Text(l.blurb, style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
+                }
+                if (selected) Icon(Icons.Rounded.Check, "Selected", tint = Cinema.AccentText)
+            }
+        }
     }
 }
 

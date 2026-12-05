@@ -3,6 +3,21 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-05] feature | Music Now-Playing layout switch (prototype)
+Prototype from a UI/UX study of two music apps (OpenTune, melo). `MusicPlayerScreen`
+was one fixed arrangement; it now has three the user picks live: **Classic** (the old
+screen, default), **Minimal** (300dp cover, no album line, no tools row), **Immersive**
+(cover fills the screen as the backdrop, controls docked at the bottom, strong scrim).
+The big `Column` body was refactored into reusable leaf composables (`TopRow`,
+`SwipeCover`, `TitleTexts`, `SeekArea`, `Transport`, `ToolsRow`) so the layouts share
+code; CLASSIC/MINIMAL differ only by a `compact` flag, IMMERSIVE swaps the backdrop and
+docks controls. New `private enum MusicLayout`; choice persists in `Settings.musicLayout`
+(int ordinal, 0=Classic, same delegate pattern as `theme`). A new top-bar `ViewAgenda`
+button opens a `LayoutSheet` picker (4th `MusicSheet.LAYOUT`). Behaviour of Classic is
+unchanged. tails: Immersive has no cover swipe-to-skip (use the buttons) — scoped out of
+the prototype. Verified: `:app:compileDebugKotlin` BUILD SUCCESSFUL; on-device look not
+tested (user tests on device).
+
 ## [2026-12-05] feature | Multi-provider online subtitles (user-triggered)
 Generalised `OnlineSubtitles` (was OpenSubtitles-only, auto-on-load) into a VLSub-
 style provider model in new `player/SubtitleProviders.kt`: a `SubtitleProvider`
