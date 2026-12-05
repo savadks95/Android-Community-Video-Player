@@ -46,4 +46,23 @@ class LibraryTest {
         assertEquals("The Movie 2024 1080p", titleOf(TdApi.FormattedText("", emptyArray()), "The.Movie_2024.1080p.mkv", "Video"))
         assertEquals("Video", titleOf(null, null, "Video"))
     }
+
+    @Test
+    fun mergeVideoPage_interleavesVideosWithFiles_andHoldsBackUnreachedIds() {
+        // Documents exhausted: the lone video-file slots in by id; videos continue from 80.
+        assertEquals(
+            listOf("v100", "d95", "v90", "v80") to 80L,
+            mergeVideoPage(listOf(100L to "v100", 90L to "v90", 80L to "v80"), 80L, listOf(95L to "d95"), null),
+        )
+        // Both searches continue at different depths: complete only down to the higher cursor (80); the older file (50) waits.
+        assertEquals(
+            listOf("v100", "d95", "v90", "v80") to 80L,
+            mergeVideoPage(listOf(100L to "v100", 90L to "v90", 80L to "v80"), 80L, listOf(95L to "d95", 50L to "d50"), 50L),
+        )
+        // Both exhausted: everything shows and there is no next page.
+        assertEquals(
+            listOf("v60", "d55") to null,
+            mergeVideoPage(listOf(60L to "v60"), null, listOf(55L to "d55"), null),
+        )
+    }
 }

@@ -202,12 +202,22 @@ fun ChatsScreen(onOpen: (ChatItem) -> Unit, modifier: Modifier = Modifier) {
             emptyList()
         }
     }
+    // The user's own Saved Messages, pinned above the list so its saved videos and files are always one tap away.
+    val saved by produceState<ChatItem?>(null) { value = runCatching { Library.savedMessages() }.getOrNull() }
     var kind by rememberSaveable { mutableStateOf<ChatKind?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = chats.orEmpty().filter { (kind == null || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) }
+    // Drop Saved Messages from the list below; it already shows pinned at the top.
+    val shown = chats.orEmpty().filter { (kind == null || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) && it.id != saved?.id }
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 120.dp)) {
         item { ScreenHeader("Chats", "Pick a chat to see its videos, files and music", Modifier.padding(horizontal = 4.dp)) }
+        saved?.let { sm ->
+            item(key = "pinned") {
+                Box(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(Cinema.Panel)) {
+                    ChatRow(sm) { onOpen(sm) }
+                }
+            }
+        }
         item { SearchField(query, { query = it }, "Filter chats", Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp)) {

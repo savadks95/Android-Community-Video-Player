@@ -37,7 +37,9 @@ enum class MediaFilter(val label: String) {
 
     /** Whether a message with [content] is one [td] would find (for adding live messages to a list). */
     fun matches(content: TdApi.MessageContent): Boolean = when (this) {
-        VIDEOS -> content is TdApi.MessageVideo
+        // Videos include videos sent as files, so a freshly posted one prepends live like a true video (chatVideos).
+        VIDEOS -> content is TdApi.MessageVideo ||
+            (content is TdApi.MessageDocument && playableKind(content.document.mimeType, content.document.fileName) == MediaKind.VIDEO)
         FILES -> content is TdApi.MessageDocument
         AUDIO -> content is TdApi.MessageAudio
     }
@@ -75,6 +77,8 @@ interface LibrarySource {
     suspend fun message(chatId: Long, messageId: Long): MediaItem?
     /** Offline downloads (TDLib's persistent download list), newest first, with current file state. */
     suspend fun downloads(): List<MediaItem>
+    /** The user's own "Saved Messages" chat, or null if it can't be resolved. */
+    suspend fun savedMessages(): ChatItem?
 }
 
 object Library : LibrarySource {
@@ -85,6 +89,7 @@ object Library : LibrarySource {
     override suspend fun search(query: String, filter: MediaFilter, offset: String) = source.search(query, filter, offset)
     override suspend fun message(chatId: Long, messageId: Long) = source.message(chatId, messageId)
     override suspend fun downloads() = source.downloads()
+    override suspend fun savedMessages() = source.savedMessages()
 
     /** Downloads a whole (small) file and returns its final state; for thumbnails and avatars. */
     suspend fun download(file: TdApi.File, priority: Int = 1): TdApi.File =
@@ -136,7 +141,17 @@ object TelegramSource : LibrarySource {
         }
     }
 
+    // The self-chat's id equals the current user's id; TDLib titles it with the user's name, so we label it.
+    override suspend fun savedMessages(): ChatItem? =
+        try {
+            val chat = Telegram.send(TdApi.CreatePrivateChat(Telegram.send(TdApi.GetMe()).id, true))
+            ChatItem(chat.id, "Saved Messages", ChatKind.PERSON, chat.photo?.small, chat.photo?.minithumbnail?.data)
+        } catch (e: TdException) {
+            null
+        }
+
     override suspend fun chatMedia(chatId: Long, filter: MediaFilter, fromMessageId: Long, query: String): Page<Long> {
+        if (filter == MediaFilter.VIDEOS) return chatVideos(chatId, fromMessageId, query)
         var from = fromMessageId
         // FILES pages can filter down to nothing (PDFs, APKs...); keep paging until something playable shows up.
         repeat(5) {
@@ -145,6 +160,33 @@ object TelegramSource : LibrarySource {
             val items = found.messages.mapNotNull { toMediaItem(it) }
             if (items.isNotEmpty() || next == null) return Page(items, next)
             from = next
+        }
+        return Page(emptyList(), from)
+    }
+
+    /**
+     * The Videos tab folds in videos sent as files (documents with a video mime/extension). Within one chat,
+     * message ids run newest-first in step with date, so both searches page from one shared [fromMessageId]:
+     * each page is complete only down to the higher of the two cursors, and the rest is fetched next page
+     * (the Pager dedups the shared boundary). Audio files stay under Files/Music. tails: per-chat only — the
+     * global Home/Search feed still lists true videos; add the same merge there (date cursor) if wanted.
+     */
+    private suspend fun chatVideos(chatId: Long, fromMessageId: Long, query: String): Page<Long> {
+        var from = fromMessageId
+        repeat(5) {
+            val (videos, docs) = coroutineScope {
+                val v = async { Telegram.send(TdApi.SearchChatMessages(chatId, null, query, null, from, 0, 50, TdApi.SearchMessagesFilterVideo())) }
+                val d = async { Telegram.send(TdApi.SearchChatMessages(chatId, null, query, null, from, 0, 50, TdApi.SearchMessagesFilterDocument())) }
+                v.await() to d.await()
+            }
+            val (ordered, floor) = mergeVideoPage(
+                videos.messages.map { it.id to it }, videos.nextFromMessageId.takeIf { it != 0L },
+                docs.messages.map { it.id to it }, docs.nextFromMessageId.takeIf { it != 0L },
+            )
+            // Keep only documents that are videos; a true MessageVideo always maps to a VIDEO item.
+            val merged = ordered.mapNotNull { m -> toMediaItem(m)?.takeIf { it.kind == MediaKind.VIDEO } }
+            if (merged.isNotEmpty() || floor == null) return Page(merged, floor)
+            from = floor
         }
         return Page(emptyList(), from)
     }
@@ -236,6 +278,23 @@ internal fun unsupportedFormat(fileName: String?): String? =
         "wmv", "wma", "asf" -> "Windows Media files (WMV, WMA) aren't supported. Convert them to MP4 or MKV to play them here."
         else -> null
     }
+
+/**
+ * One page of the Videos tab, merging true video posts with videos sent as files. Each input list is newest
+ * first by message id, with the cursor (`...Floor`) to resume that search (null = exhausted). The merged page
+ * is complete only down to the higher of the two cursors — below it one search hasn't been fetched — so items
+ * older than that are held back and the returned cursor re-fetches both from there (the Pager dedups the
+ * boundary). Returns the retained items newest first and the next cursor (null = no more pages).
+ */
+internal fun <T> mergeVideoPage(video: List<Pair<Long, T>>, videoFloor: Long?, doc: List<Pair<Long, T>>, docFloor: Long?): Pair<List<T>, Long?> {
+    val floor = when {
+        videoFloor == null -> docFloor
+        docFloor == null -> videoFloor
+        else -> maxOf(videoFloor, docFloor)
+    }
+    val kept = (video + doc).filter { floor == null || it.first >= floor }.sortedByDescending { it.first }.map { it.second }
+    return kept to floor
+}
 
 internal fun playableKind(mime: String?, fileName: String?): MediaKind? {
     val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()

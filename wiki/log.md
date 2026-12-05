@@ -3,6 +3,24 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-05] feature | Pinned Saved Messages + videos-sent-as-files under Videos
+Added `LibrarySource.savedMessages(): ChatItem?` (TelegramSource resolves the
+self-chat via `GetMe` → `CreatePrivateChat(myId, force=true)`, labelled
+"Saved Messages"; DemoSource returns its sample self-chat). `ChatsScreen` pins it
+above the list (deduped from the main list by id) so saved videos/files are one
+tap away.
+
+The chat **Videos** tab now folds in videos sent as files (documents with a video
+mime/extension, which `toMediaItem` already maps to `MediaKind.VIDEO`). Per-chat,
+message ids run newest-first in step with date, so `chatVideos` pages both
+`SearchMessagesFilterVideo` and `SearchMessagesFilterDocument` from one shared
+`fromMessageId` and merges via the pure, tested `mergeVideoPage` kernel: a page is
+complete only down to the higher of the two cursors, the rest waits for the next
+page (Pager dedups the boundary). `MediaFilter.VIDEOS.matches` extended so new
+video-files prepend live too. tails: per-chat only — the global Home/Search feed
+still lists true videos; a date-cursor merge there is the upgrade path. Audio
+files stay under Files/Music (not requested).
+
 ## [2026-11-27] init | Wiki scaffolded
 Created wiki from a full codebase scan of the Development branch (via three
 parallel subsystem maps: player engine, UI/Compose, data+integrations). Pages: 9

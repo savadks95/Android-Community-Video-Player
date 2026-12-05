@@ -118,5 +118,7 @@ private object DemoSource : LibrarySource {
 
     override suspend fun downloads() = listOf(videos[2], videos[4])
 
+    override suspend fun savedMessages() = chats.firstOrNull { it.title == "Saved Messages" }
+
     private fun pool(filter: MediaFilter) = if (filter == MediaFilter.AUDIO) music else videos
 }
