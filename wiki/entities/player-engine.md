@@ -37,7 +37,13 @@ is a remote via `MediaController`. See [[architecture]].
 - **CuelessMatroskaExtractor** — gives Cue-less MKVs a guessing seek map.
 - **CastServer / CastItemConverter / CastTracks** — per-session LAN HTTP server
   streaming phone-only sources to Chromecast; SRT→WebVTT on the fly.
-- **OnlineSubtitles** — OpenSubtitles.com lookup by movie-hash + name, disk-cached.
+- **SubtitleFinder / SubtitleProviders** — VLSub-style online subtitles across four
+  providers (`OnlineSubtitles`=OpenSubtitles hash+name, `SubdlProvider` title→ZIP,
+  `WyzieProvider` TMDb/IMDB id via `Tmdb`, `SubvaultProvider` gestdown TV-only).
+  `applicable(q)` filters the pool; auto-find = random+fall-through, search = merge
+  all. User-triggered only (free API credits); picks cached 30 days and re-attached
+  on replay with no network (`PlayerActivity.reattachCachedSubtitle`). UI in
+  `OnlineSubtitleSection` (PlayerControls).
 
 ## Hotspots (see [[synthesis/optimization-targets]])
 

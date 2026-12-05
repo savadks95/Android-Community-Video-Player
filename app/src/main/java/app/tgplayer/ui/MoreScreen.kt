@@ -46,7 +46,6 @@ import app.tgplayer.data.Library
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import app.tgplayer.data.Store
-import app.tgplayer.player.OnlineSubtitles
 import app.tgplayer.player.StreamCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -110,14 +109,6 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         item { Toggle("Play next file automatically", "When a file ends, play the next one in the folder. Applies the next time the player starts.", Settings::autoPlayNext) }
         item { Toggle("Background play for videos", "Keep the sound going after leaving the player", Settings::backgroundVideo) }
         item { Toggle("Picture-in-picture on leave", "Pressing Home while a video plays shrinks it to a small window", Settings::autoPip) }
-        item {
-            Toggle(
-                "Find subtitles online",
-                if (OnlineSubtitles.available) "When a video has no subtitles of its own or beside it, look one up on OpenSubtitles.com by its name and file fingerprint"
-                else "Needs an OpenSubtitles API key in this build (opensubtitles.apiKey in local.properties)",
-                Settings::findSubtitlesOnline,
-            )
-        }
         item { Toggle("Prefer FFmpeg audio decoder", "Use FFmpeg before the phone's own decoders. Turn on if some files have no sound. Applies the next time the player starts.", Settings::preferFfmpeg) }
 
         item { Group("Network streams") }

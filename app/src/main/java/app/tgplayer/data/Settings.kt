@@ -46,8 +46,6 @@ object Settings {
     var subtitleBox by bool("subtitle_box", false)
     /** Subtitle edge: 0 outline, 1 drop shadow, 2 none. */
     var subtitleEdge by int("subtitle_edge", 0)
-    /** Look up a subtitle on OpenSubtitles.com when a video has none built in or beside it. */
-    var findSubtitlesOnline by bool("find_subtitles_online", true)
     /** Equalizer ([app.tgplayer.player.AudioFx]): on/off, band gains in dB as "g1,g2,…", preamp in dB. */
     var eqEnabled by bool("eq_enabled", false)
     var eqGains: String

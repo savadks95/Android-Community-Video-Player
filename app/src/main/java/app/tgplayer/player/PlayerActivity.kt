@@ -207,7 +207,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         override fun onTracksChanged(tracks: Tracks) {
             if (tracks.isEmpty) return
             audioOnly = !tracks.containsType(C.TRACK_TYPE_VIDEO)
-            findSubtitleOnline(tracks)
+            reattachCachedSubtitle(tracks)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -499,6 +499,18 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     override fun pickSubtitleFile() = pickSubtitle.launch(arrayOf("*/*"))
 
+    override val onlineSubtitlesAvailable get() = SubtitleFinder.anyAvailable
+
+    override val subtitleQuery: SubtitleQuery? get() {
+        val item = player?.currentMediaItem ?: return null
+        val uri = item.localConfiguration?.uri ?: return null
+        val name = item.mediaMetadata.title?.toString() ?: displayName(uri)
+        return SubtitleQuery.from(name, uri, item.mediaId)
+    }
+
+    override fun attachOnlineSubtitle(file: File, label: String) =
+        attachSubtitle(Uri.fromFile(file), subtitleMime(file.name) ?: MimeTypes.APPLICATION_SUBRIP, label)
+
     override fun cycleRotation(): String {
         rotation = Rotation.entries[(rotation.ordinal + 1) % Rotation.entries.size]
         applyRotation()
@@ -630,21 +642,20 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         attachSubtitle(uri, mime, name)
     }
 
-    /** A video with no subtitles built in or beside it: look one up online, once per item. */
-    private fun findSubtitleOnline(tracks: Tracks) {
+    /**
+     * A video with no subtitles of its own: silently re-attach one the viewer chose on an earlier run (kept on
+     * disk for 30 days). Local cache only — no network, no API credit — so online search stays viewer-triggered.
+     */
+    private fun reattachCachedSubtitle(tracks: Tracks) {
         val item = player?.currentMediaItem ?: return
-        val uri = item.localConfiguration?.uri ?: return
-        if (!Settings.findSubtitlesOnline || !OnlineSubtitles.available) return
         if (!tracks.containsType(C.TRACK_TYPE_VIDEO) || tracks.containsType(C.TRACK_TYPE_TEXT)) return
         if (item.localConfiguration?.subtitleConfigurations.orEmpty().isNotEmpty()) return
         if (!subtitleLookups.add(item.mediaId)) return
-        val name = item.mediaMetadata.title?.toString() ?: displayName(uri)
         lifecycleScope.launch {
-            val found = runCatching { OnlineSubtitles.find(this@PlayerActivity, item.mediaId, name, uri) }.getOrNull() ?: return@launch
+            val found = withContext(Dispatchers.IO) { SubtitleFinder.cached(this@PlayerActivity, item.mediaId) } ?: return@launch
             if (player?.currentMediaItem?.mediaId != item.mediaId) return@launch // moved on meanwhile
             val language = Locale.forLanguageTag(found.language).displayLanguage.ifEmpty { found.language }
-            attachSubtitle(Uri.fromFile(found.file), subtitleMime(found.file.name) ?: MimeTypes.APPLICATION_SUBRIP, "$language · OpenSubtitles")
-            Toast.makeText(this@PlayerActivity, "Subtitles found online ($language)", Toast.LENGTH_SHORT).show()
+            attachSubtitle(Uri.fromFile(found.file), subtitleMime(found.file.name) ?: MimeTypes.APPLICATION_SUBRIP, "$language · saved")
         }
     }
 
@@ -800,6 +811,12 @@ interface PlayerHost {
     fun setSubtitleBox(on: Boolean)
     fun setSubtitleEdge(edge: Int)
     fun pickSubtitleFile()
+    /** Whether any online subtitle provider is configured in this build (OpenSubtitles/SubDL/Wyzie/SubVault). */
+    val onlineSubtitlesAvailable: Boolean
+    /** The playing video as a subtitle lookup (title/season/episode parsed from its name), or null. */
+    val subtitleQuery: SubtitleQuery?
+    /** Attach a subtitle downloaded by [SubtitleFinder] to the playing video. */
+    fun attachOnlineSubtitle(file: File, label: String)
     /** Current subtitle timing shift in ms (positive = later). */
     val subtitleDelayMs: Long
     fun setSubtitleDelay(ms: Long): Boolean

@@ -1,5 +1,6 @@
 package app.tgplayer.player
 
+import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -70,7 +73,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +109,7 @@ import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.PillTabs
 import app.tgplayer.ui.formatDuration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.abs
@@ -467,6 +473,7 @@ internal fun TracksSheet(player: Player, host: PlayerHost) {
             }
             trackOptions(player, C.TRACK_TYPE_TEXT).forEach { t -> ChoiceLine(t.label, t.selected && !textDisabled, t.supported) { t.select(); refresh++ } }
             ChoiceLine("Load subtitle file…", false, true) { host.pickSubtitleFile() }
+            if (host.onlineSubtitlesAvailable) OnlineSubtitleSection(host)
 
             SheetTitle("Subtitle timing")
             var delay by remember { mutableStateOf(host.subtitleDelayMs) }
@@ -710,5 +717,131 @@ private fun ChoiceLine(label: String, selected: Boolean, enabled: Boolean, onCli
         Spacer(Modifier.width(14.dp))
         Text(label, color = if (enabled) Color.White else Cinema.TextDim, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/**
+ * Online subtitle lookup, modelled on VLC: "Find a subtitle online" auto-matches the playing video; "Search
+ * for a subtitle…" opens a text search whose merged results the viewer picks from. Both run only on a tap, so
+ * a build on free API credits spends them only when asked. Shown only when a provider is configured.
+ */
+@Composable
+private fun OnlineSubtitleSection(host: PlayerHost) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var results by remember { mutableStateOf<List<SubtitleHit>?>(null) }
+    var showDialog by remember { mutableStateOf(false) }
+
+    fun label(code: String) = Locale.forLanguageTag(code).displayLanguage.ifEmpty { code }
+
+    ChoiceLine("Find a subtitle online", false, !busy) {
+        val q = host.subtitleQuery ?: run { status = "No video playing"; return@ChoiceLine }
+        busy = true; status = "Searching…"; results = null
+        scope.launch {
+            val found = runCatching { SubtitleFinder.autoFind(context, q) }.getOrNull()
+            busy = false
+            if (found != null) {
+                host.attachOnlineSubtitle(found.file, "${label(found.language)} · ${found.source}")
+                status = "Added · ${label(found.language)}"
+            } else {
+                status = "Nothing found automatically — try Search"
+            }
+        }
+    }
+    ChoiceLine("Search for a subtitle…", false, !busy) { showDialog = true }
+
+    if (busy) {
+        Row(Modifier.padding(vertical = 8.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Cinema.AccentFill)
+            Spacer(Modifier.width(10.dp))
+            Dim(status ?: "Working…")
+        }
+    } else {
+        status?.let { Dim(it) }
+    }
+
+    results?.take(40)?.forEach { hit ->
+        SubtitleResultRow(hit) {
+            val q = host.subtitleQuery
+            busy = true; status = "Downloading…"; results = null
+            scope.launch {
+                val ok = runCatching {
+                    val found = SubtitleFinder.save(context, q?.mediaKey ?: hit.release, hit)
+                    host.attachOnlineSubtitle(found.file, "${hit.languageLabel.ifBlank { label(hit.language) }} · ${hit.provider}")
+                }.isSuccess
+                busy = false
+                status = if (ok) "Added · ${hit.languageLabel.ifBlank { label(hit.language) }}" else "Couldn't download that subtitle"
+            }
+        }
+    }
+
+    if (showDialog) {
+        SubtitleSearchDialog(host, onDismiss = { showDialog = false }) { query ->
+            showDialog = false
+            busy = true; status = "Searching…"; results = null
+            scope.launch {
+                val hits = runCatching { SubtitleFinder.searchAll(context, query) }.getOrDefault(emptyList())
+                busy = false
+                results = hits
+                status = if (hits.isEmpty()) "No matches from any source." else "${hits.size} result(s) — tap one"
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtitleResultRow(hit: SubtitleHit, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 6.dp),
+    ) {
+        Text(hit.release.ifBlank { "Subtitle" }, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+        val meta = buildList {
+            add(hit.languageLabel.ifBlank { hit.language })
+            add(hit.provider)
+            if (hit.hearingImpaired) add("HI")
+            if (hit.downloads > 0) add("↓ ${hit.downloads}")
+        }.joinToString("  ·  ")
+        Dim(meta)
+    }
+}
+
+@Composable
+private fun SubtitleSearchDialog(host: PlayerHost, onDismiss: () -> Unit, onSearch: (SubtitleQuery) -> Unit) {
+    val base = host.subtitleQuery
+    var title by remember { mutableStateOf(base?.title.orEmpty()) }
+    var season by remember { mutableStateOf(base?.season?.toString().orEmpty()) }
+    var episode by remember { mutableStateOf(base?.episode?.toString().orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Search for a subtitle") },
+        text = {
+            Column {
+                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    OutlinedTextField(season, { season = it.filter(Char::isDigit) }, label = { Text("Season") }, singleLine = true, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    OutlinedTextField(episode, { episode = it.filter(Char::isDigit) }, label = { Text("Episode") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
+                Dim("Fill Season & Episode for a TV show; leave them blank for a movie.")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank(),
+                onClick = {
+                    val s = season.toIntOrNull()
+                    val e = episode.toIntOrNull()
+                    onSearch(
+                        SubtitleQuery(title.trim(), base?.year, s != null && e != null, s, e, base?.uri ?: Uri.EMPTY, base?.mediaKey ?: title.trim()),
+                    )
+                },
+            ) { Text("Search") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        containerColor = Cinema.PanelHigh,
+    )
 }
 

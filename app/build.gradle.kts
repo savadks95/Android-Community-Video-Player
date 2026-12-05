@@ -18,6 +18,10 @@ val telegramApiId = localProp("telegram.apiId").also { require(it.all(Char::isDi
 val telegramApiHash = localProp("telegram.apiHash")
 // Optional: an OpenSubtitles.com API key (https://www.opensubtitles.com/consumers) turns on online subtitle search.
 val openSubtitlesApiKey = localProps.getProperty("opensubtitles.apiKey")?.trim().orEmpty()
+// Optional: extra online-subtitle providers. Wyzie (https://sub.wyzie.io/redeem) searches by TMDb/IMDB id;
+// SubDL (https://subdl.com profile → API Key) searches by title. SubVault (Addic7ed proxy) needs no key.
+val wyzieApiKey = localProps.getProperty("wyzie.apiKey")?.trim().orEmpty()
+val subdlApiKey = localProps.getProperty("subdl.apiKey")?.trim().orEmpty()
 // Optional: a TMDb API key (https://www.themoviedb.org/settings/api), the source Jellyfin uses, adds posters and details to Library.
 val tmdbApiKey = localProps.getProperty("tmdb.apiKey")?.trim().orEmpty()
 
@@ -51,6 +55,8 @@ android {
         buildConfigField("int", "TELEGRAM_API_ID", telegramApiId)
         buildConfigField("String", "TELEGRAM_API_HASH", "\"${maskSecret(telegramApiHash)}\"")
         buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"${maskSecret(openSubtitlesApiKey)}\"")
+        buildConfigField("String", "WYZIE_API_KEY", "\"${maskSecret(wyzieApiKey)}\"")
+        buildConfigField("String", "SUBDL_API_KEY", "\"${maskSecret(subdlApiKey)}\"")
         buildConfigField("String", "TMDB_API_KEY", "\"${maskSecret(tmdbApiKey)}\"")
         // Known plaintext, masked the same way: Secrets' init unmasks it and fails fast if the two sides drift.
         buildConfigField("String", "SECRET_CANARY", "\"${maskSecret("TGPlayer")}\"")

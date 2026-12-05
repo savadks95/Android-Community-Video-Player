@@ -5,12 +5,10 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import app.tgplayer.BuildConfig
 import app.tgplayer.Telegram
-import app.tgplayer.local.LocalMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
@@ -19,83 +17,84 @@ import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
-import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Finds a subtitle on OpenSubtitles.com for a video that has none of its own. Matches by the file's
- * OpenSubtitles hash (size + first/last 64 KiB) when those bytes are readable, plus its name.
- * Found files stay in the cache, so replaying a video doesn't spend the download quota
- * (a free API key allows 5 downloads per IP per 24 hours without a login).
+ * OpenSubtitles.com as a [SubtitleProvider]: matches by the file's OpenSubtitles hash (size + first/last
+ * 64 KiB) when those bytes are readable, plus the title. The hash is what makes it an exact-file match, the
+ * same approach VLC's VLSub uses. [SubtitleFinder] handles caching and retention; this only searches and
+ * downloads. A free API key allows 5 downloads per IP per 24 hours without a login.
  */
-object OnlineSubtitles {
+object OnlineSubtitles : SubtitleProvider {
     private const val API = "https://api.opensubtitles.com/api/v1"
     private const val CHUNK = 64 * 1024
 
+    override val name = "OpenSubtitles"
+
     /** Off when the build has no `opensubtitles.apiKey` in local.properties. */
-    val available get() = BuildConfig.OPENSUBTITLES_API_KEY.isNotEmpty()
+    override val available get() = BuildConfig.OPENSUBTITLES_API_KEY.isNotEmpty()
 
-    class Found(val file: File, val language: String)
+    /** Works from the title alone; the file hash only sharpens the match when the bytes are at hand. */
+    override fun applicable(q: SubtitleQuery) = q.title.isNotBlank()
 
-    /** A subtitle for the video at [uri] (cached or freshly downloaded), or null when none matched. */
-    suspend fun find(context: Context, key: String, name: String, uri: Uri): Found? = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "subtitles").apply { mkdirs() }
-        val id = sha1(key)
-        // Cached as "<id>.<language>.<ext>".
-        dir.listFiles { f -> f.name.startsWith("$id.") }?.firstOrNull()?.let { return@withContext Found(it, it.name.split('.')[1]) }
-
-        val languages = listOf(deviceLanguage(), "en").distinct()
-        val (fileId, language) = search(name, fingerprint(context, uri), languages) ?: return@withContext null
-        val download = JSONObject(request("$API/download", JSONObject().put("file_id", fileId).toString()))
-        val link = download.getString("link").takeIf { it.startsWith("https://") } ?: throw IOException("Unexpected download link")
-        val ext = download.optString("file_name").substringAfterLast('.', "").lowercase().takeIf { it in LocalMedia.SUBTITLE_EXT } ?: "srt"
-        val target = File(dir, "$id.${language.ifEmpty { "und" }}.$ext")
-        val temp = File(dir, "$id.part")
-        temp.writeText(request(link)) // the API serves subtitles as UTF-8
-        if (!temp.renameTo(target)) throw IOException("Couldn't save the subtitle")
-        Found(target, language)
-    }
-
-    /** Best match: hash match first, then preferred language, then most downloaded. Single-file subtitles only. */
-    private fun search(name: String, hash: String?, languages: List<String>): Pair<Int, String>? {
+    override suspend fun search(context: Context, q: SubtitleQuery, langs: List<String>): List<SubtitleHit> {
+        val hash = fingerprint(context, q.uri)
         // The docs ask for sorted, lowercase parameters (otherwise the API redirects).
-        val params = sortedMapOf("languages" to languages.sorted().joinToString(","), "query" to name.lowercase())
+        val params = sortedMapOf("languages" to langs.sorted().joinToString(","), "query" to q.title.lowercase())
         if (hash != null) params["moviehash"] = hash
         val query = params.entries.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
-        val data = JSONObject(request("$API/subtitles?$query")).getJSONArray("data")
-        val best = (0 until data.length()).map { data.getJSONObject(it).getJSONObject("attributes") }
-            .filter { it.optJSONArray("files")?.length() == 1 }
-            .minWithOrNull(
-                compareBy<JSONObject>(
+        val data = JSONObject(request("$API/subtitles?$query")).optJSONArray("data") ?: return emptyList()
+        return (0 until data.length()).map { data.getJSONObject(it).getJSONObject("attributes") }
+            .filter { it.optJSONArray("files")?.length() == 1 } // single-file subtitles only
+            .sortedWith(
+                compareBy(
                     { !it.optBoolean("moviehash_match") },
-                    { languages.indexOf(it.optString("language").lowercase()).let { i -> if (i < 0) languages.size else i } },
+                    { langs.indexOf(it.optString("language").lowercase()).let { i -> if (i < 0) langs.size else i } },
                     { -it.optLong("download_count") },
                 ),
-            ) ?: return null
-        return best.getJSONArray("files").getJSONObject(0).getInt("file_id") to best.optString("language").lowercase()
+            )
+            .mapNotNull { a ->
+                val fileId = a.getJSONArray("files").getJSONObject(0).optInt("file_id", -1).takeIf { it >= 0 } ?: return@mapNotNull null
+                val code = a.optString("language").lowercase()
+                SubtitleHit(
+                    provider = name,
+                    language = code,
+                    languageLabel = Locale.forLanguageTag(code).displayLanguage.ifEmpty { code },
+                    release = a.optString("release"),
+                    downloads = a.optInt("download_count"),
+                    hearingImpaired = a.optBoolean("hearing_impaired"),
+                    format = "srt",
+                ) {
+                    val download = JSONObject(request("$API/download", JSONObject().put("file_id", fileId).toString()))
+                    val link = download.getString("link").takeIf { it.startsWith("https://") } ?: throw IOException("Unexpected download link")
+                    request(link).toByteArray(Charsets.UTF_8) // the API serves subtitles as UTF-8
+                }
+            }
     }
 
     /** The video's OpenSubtitles hash, when its first and last 64 KiB are on this phone. */
-    private suspend fun fingerprint(context: Context, uri: Uri): String? = runCatching {
-        when (uri.scheme) {
-            "file" -> RandomAccessFile(uri.path.orEmpty(), "r").use { movieHash(it.channel, it.length()) }
-            "content" -> context.contentResolver.openFileDescriptor(uri, "r")?.let { pfd ->
-                val size = pfd.statSize
-                ParcelFileDescriptor.AutoCloseInputStream(pfd).use { movieHash(it.channel, size) }
+    private suspend fun fingerprint(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            when (uri.scheme) {
+                "file" -> RandomAccessFile(uri.path.orEmpty(), "r").use { movieHash(it.channel, it.length()) }
+                "content" -> context.contentResolver.openFileDescriptor(uri, "r")?.let { pfd ->
+                    val size = pfd.statSize
+                    ParcelFileDescriptor.AutoCloseInputStream(pfd).use { movieHash(it.channel, size) }
+                }
+                "tdlib" -> {
+                    // tails: uses only bytes playback already fetched; a stream without its tail yet searches by name only.
+                    val fileId = uri.lastPathSegment?.toIntOrNull() ?: return@runCatching null
+                    val file = Telegram.send(TdApi.GetFile(fileId))
+                    val size = file.size
+                    val ready = size > 2L * CHUNK && file.local.path.isNotEmpty() &&
+                        Telegram.send(TdApi.GetFileDownloadedPrefixSize(fileId, 0)).size >= CHUNK &&
+                        Telegram.send(TdApi.GetFileDownloadedPrefixSize(fileId, size - CHUNK)).size >= CHUNK
+                    if (ready) RandomAccessFile(file.local.path, "r").use { movieHash(it.channel, size) } else null
+                }
+                else -> null // tails: network links search by name only; hashing would need two extra range requests
             }
-            "tdlib" -> {
-                // tails: uses only bytes playback already fetched; a stream without its tail yet searches by name only.
-                val fileId = uri.lastPathSegment?.toIntOrNull() ?: return null
-                val file = Telegram.send(TdApi.GetFile(fileId))
-                val size = file.size
-                val ready = size > 2L * CHUNK && file.local.path.isNotEmpty() &&
-                    Telegram.send(TdApi.GetFileDownloadedPrefixSize(fileId, 0)).size >= CHUNK &&
-                    Telegram.send(TdApi.GetFileDownloadedPrefixSize(fileId, size - CHUNK)).size >= CHUNK
-                if (ready) RandomAccessFile(file.local.path, "r").use { movieHash(it.channel, size) } else null
-            }
-            else -> null // tails: network links search by name only; hashing would need two extra range requests
-        }
-    }.getOrNull()
+        }.getOrNull()
+    }
 
     /**
      * OpenSubtitles hash: size plus the little-endian 64-bit sums of the first and last 64 KiB, as 16 hex digits.
@@ -118,13 +117,6 @@ object OnlineSubtitles {
         return sum
     }
 
-    /** OpenSubtitles splits only Portuguese and Chinese by region (pt-br, zh-cn…); other languages are two letters. */
-    private fun deviceLanguage(): String {
-        val parts = Locale.getDefault().toLanguageTag().lowercase().split('-')
-        val region = parts.drop(1).lastOrNull { it.length == 2 }
-        return if (parts[0] in setOf("pt", "zh") && region != null) "${parts[0]}-$region" else parts[0]
-    }
-
     private fun request(url: String, jsonBody: String? = null): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
@@ -145,6 +137,4 @@ object OnlineSubtitles {
             c.disconnect()
         }
     }
-
-    private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 }

@@ -32,4 +32,6 @@ internal object Secrets {
     val telegramApiHash get() = reveal(BuildConfig.TELEGRAM_API_HASH)
     val tmdb get() = reveal(BuildConfig.TMDB_API_KEY)
     val openSubtitles get() = reveal(BuildConfig.OPENSUBTITLES_API_KEY)
+    val wyzie get() = reveal(BuildConfig.WYZIE_API_KEY)
+    val subdl get() = reveal(BuildConfig.SUBDL_API_KEY)
 }

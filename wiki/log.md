@@ -3,6 +3,30 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-05] feature | Multi-provider online subtitles (user-triggered)
+Generalised `OnlineSubtitles` (was OpenSubtitles-only, auto-on-load) into a VLSub-
+style provider model in new `player/SubtitleProviders.kt`: a `SubtitleProvider`
+interface + `SubtitleFinder` coordinator over four sources — `OnlineSubtitles`
+(OpenSubtitles, movie-hash + title), `SubdlProvider` (title → ZIP), `WyzieProvider`
+(TMDb/IMDB id, resolved from the title via `Tmdb.movie/show`), `SubvaultProvider`
+(gestdown/Addic7ed proxy, TV only, no key). The sources are NOT interchangeable, so
+`applicable(q)` filters the pool per video; **auto find** shuffles the applicable
+providers and takes the first with any result ("random, not 1·2·3; fall through on
+empty"), **search-and-find** queries all applicable in parallel and merges. Live
+API contracts were verified before coding (subdl `subtitles[].url` is a relative
+`dl.subdl.com` ZIP; wyzie returns a bare array of direct-srt `url`s; gestdown is
+`/shows/search` → `/subtitles/get/{id}/{s}/{e}/{Lang}` → `/subtitles/download`).
+`normalize()` unzips (`PK` magic) or passes raw through.
+
+Keys: `wyzie.apiKey`/`subdl.apiKey` in local.properties → XOR-masked `BuildConfig`
+(`Secrets.wyzie/subdl`), same obfuscation trade-off as OpenSubtitles. **Free-credit
+guard:** nothing searches on playback — `PlayerActivity.reattachCachedSubtitle`
+only restores a previously picked sub from the 30-day on-disk cache (local, no
+network). Both lookups are tapped from the Subtitles sheet (`OnlineSubtitleSection`
+in PlayerControls). Removed the now-dead `Settings.findSubtitlesOnline` toggle and
+its MoreScreen entry. tails: downloaded subs assumed UTF-8 (as before); per-provider
+language mapping is best-effort (subdl UPPER, wyzie BCP47, gestdown English name).
+
 ## [2026-12-05] feature | Pinned Saved Messages + videos-sent-as-files under Videos
 Added `LibrarySource.savedMessages(): ChatItem?` (TelegramSource resolves the
 self-chat via `GetMe` → `CreatePrivateChat(myId, force=true)`, labelled
