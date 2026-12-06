@@ -117,6 +117,10 @@ class PlaybackService : MediaSessionService() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
             Settings.preferredAudioLanguage.ifEmpty { null }?.let { setPreferredAudioLanguage(it) }
             Settings.preferredSubtitleLanguage.ifEmpty { null }?.let { setPreferredTextLanguage(it) }
+            // A subtitle the viewer loaded, found online or had cached usually has no language tag. With a preferred
+            // subtitle language also set, the selector would otherwise skip the undetermined track and show nothing,
+            // even though it's flagged default. Keep those tracks eligible so a deliberately loaded sub still appears.
+            setSelectUndeterminedTextLanguage(true)
         }.build()
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = AudioFx.attach(audioSessionId)
