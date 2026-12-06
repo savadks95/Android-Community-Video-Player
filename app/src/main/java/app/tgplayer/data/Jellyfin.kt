@@ -31,6 +31,8 @@ data class JellyfinItem(
     val hasImage: Boolean,
     val played: Boolean,
     val positionMs: Long,
+    /** For a library view ("movies", "tvshows", "music"…); null for everything inside one. */
+    val collectionType: String?,
 ) {
     val playable get() = !isFolder && type in PLAYABLE
     /** What the player and watch history key on: `jellyfin://item/<id>` (the token stays out of history). */
@@ -123,9 +125,24 @@ object Jellyfin {
 
     suspend fun views(): List<JellyfinItem> = items("/UserViews", emptyMap())
 
-    /** A folder's contents (a library's movies, a series' seasons, a season's episodes). */
-    suspend fun children(parentId: String): List<JellyfinItem> =
-        items("/Items", mapOf("parentId" to parentId, "sortBy" to "ParentIndexNumber,IndexNumber,SortName", "limit" to "500"))
+    /**
+     * A folder's contents (a library's movies, a series' seasons, a season's episodes). For a Movies or Shows
+     * library root, [collectionType] flattens nested on-disk folders into one list of movies/series — as the
+     * official clients do — so a sub-folder in the library (e.g. one literally named "Movies") isn't surfaced as
+     * its own tile with the films hidden inside it. Other library types and all deeper folders keep the plain,
+     * non-recursive listing (seasons, episodes, box sets, music).
+     */
+    suspend fun children(parentId: String, collectionType: String? = null): List<JellyfinItem> {
+        val flattenType = when (collectionType) {
+            "movies" -> "Movie"
+            "tvshows" -> "Series"
+            else -> null
+        }
+        return if (flattenType == null)
+            items("/Items", mapOf("parentId" to parentId, "sortBy" to "ParentIndexNumber,IndexNumber,SortName", "limit" to "500"))
+        else
+            items("/Items", mapOf("parentId" to parentId, "recursive" to "true", "includeItemTypes" to flattenType, "sortBy" to "SortName", "limit" to "500"))
+    }
 
     suspend fun resume(): List<JellyfinItem> = items("/UserItems/Resume", mapOf("mediaTypes" to "Video", "limit" to "20"))
 
@@ -194,6 +211,7 @@ object Jellyfin {
             hasImage = o.optJSONObject("ImageTags")?.has("Primary") == true,
             played = user?.optBoolean("Played") == true,
             positionMs = (user?.optLong("PlaybackPositionTicks") ?: 0L) / 10_000,
+            collectionType = o.optString("CollectionType").ifEmpty { null },
         )
     }
 

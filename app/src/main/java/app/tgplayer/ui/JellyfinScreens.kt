@@ -71,17 +71,19 @@ private suspend fun Context.playJellyfin(items: List<JellyfinItem>, index: Int) 
 fun JellyfinScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
     val server = Jellyfin.server ?: return onExit()
     val scope = rememberCoroutineScope()
-    // Folder path as "id|name" entries; empty = the server's home.
+    // Folder path as "id|collectionType|name" entries; empty = the server's home. collectionType is set only for
+    // a library root (and lets JellyfinFolder flatten a Movies/Shows library); it's blank for everything deeper.
     var path by rememberSaveable { mutableStateOf(listOf<String>()) }
     val up: () -> Unit = { if (path.isEmpty()) onExit() else path = path.dropLast(1) }
     BackHandler(onBack = up)
-    val open: (JellyfinItem) -> Unit = { path = path + "${it.id}|${it.name}" }
+    val open: (JellyfinItem) -> Unit = { path = path + "${it.id}|${it.collectionType.orEmpty()}|${it.name}" }
 
     val folder = path.lastOrNull()
     if (folder == null) {
         JellyfinHome(server.name, "Signed in as ${server.userName}", up, open, modifier, onSignOut = { scope.launch { Jellyfin.signOut(); onExit() } })
     } else {
-        JellyfinFolder(folder.substringBefore('|'), folder.substringAfter('|'), up, open, modifier)
+        val (id, type, name) = folder.split('|', limit = 3).let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
+        JellyfinFolder(id, name, type.ifEmpty { null }, up, open, modifier)
     }
 }
 
@@ -133,11 +135,11 @@ private fun JellyfinHome(
 
 /** A library or folder: posters in a grid; a season (all episodes) as a list with stills. */
 @Composable
-private fun JellyfinFolder(id: String, name: String, onBack: () -> Unit, onOpen: (JellyfinItem) -> Unit, modifier: Modifier) {
+private fun JellyfinFolder(id: String, name: String, collectionType: String?, onBack: () -> Unit, onOpen: (JellyfinItem) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
-    val result by produceState<Result<List<JellyfinItem>>?>(null, id, reload) { value = null; value = runCatching { Jellyfin.children(id) } }
+    val result by produceState<Result<List<JellyfinItem>>?>(null, id, reload) { value = null; value = runCatching { Jellyfin.children(id, collectionType) } }
     val list = result?.getOrNull()
     val playable = list.orEmpty().filter { it.playable }
     val episodes = list != null && list.isNotEmpty() && list.all { it.type == "Episode" }
