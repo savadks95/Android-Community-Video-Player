@@ -112,6 +112,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import app.tgplayer.data.Chapter
 import app.tgplayer.data.Settings
 import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.PillTabs
@@ -325,7 +326,12 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
 
                 // Centre transport
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    // No playlist but chapters: the skip buttons step through chapters instead (like VLC).
                     if (player.hasPreviousMediaItem()) RoundIcon(Icons.Rounded.SkipPrevious, "Previous") { player.seekToPreviousMediaItem(); touch() }
+                    else if (host.chapters.isNotEmpty()) RoundIcon(Icons.Rounded.SkipPrevious, "Previous chapter") {
+                        // A few seconds into a chapter, back to its start; otherwise to the one before.
+                        player.seekTo(host.chapters.lastOrNull { it.startMs < player.currentPosition - 3_000 }?.startMs ?: 0L); touch()
+                    }
                     RoundIcon(Icons.Rounded.Replay10, "Back 10 seconds") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch() }
                     Box(
                         Modifier.size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable {
@@ -339,6 +345,9 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                     }
                     RoundIcon(Icons.Rounded.Forward10, "Forward 10 seconds") { player.seekTo(player.currentPosition + 10_000); touch() }
                     if (player.hasNextMediaItem()) RoundIcon(Icons.Rounded.SkipNext, "Next") { player.seekToNextMediaItem(); touch() }
+                    else host.chapters.firstOrNull { it.startMs > position + 1_000 }?.let { next ->
+                        RoundIcon(Icons.Rounded.SkipNext, "Next chapter") { player.seekTo(next.startMs); touch() }
+                    }
                 }
 
                 // Bottom: seek bar + tools
@@ -411,12 +420,12 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
 
 /**
  * Seek bar with what's buffered (white) and, for Telegram/links, what's downloaded to disk (cyan) behind it.
- * [chapters] (start times in ms) draw as dark notches on the track, like the Jellyfin client; empty for none.
- * With [thumbs], dragging (or a swipe-seek [preview]) shows the picture and time at that spot above the bar.
+ * [chapters] draw as dark notches on the track, like the Jellyfin client; empty for none. Dragging (or a
+ * swipe-seek [preview]) shows the time and chapter at that spot above the bar, with its picture when [thumbs].
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, chapters: List<Long> = emptyList(), thumbs: SeekThumbs? = null, onSeek: (Long) -> Unit) {
+internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, chapters: List<Chapter> = emptyList(), thumbs: SeekThumbs? = null, onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var lastSeek by remember { mutableStateOf(0L) }
     val max = duration.coerceAtLeast(1).toFloat()
@@ -426,24 +435,27 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
     }
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val target = if (dragging) state.value.toLong() else preview
-        if (thumbs != null && target != null) {
-            val index = thumbs.index(target)
-            // Keeps the last picture up while the next one loads, so scrubbing doesn't flicker.
-            val picture by produceState<ImageBitmap?>(null, thumbs, index) { value = thumbs.picture(index) }
+        val chapter = target?.let { chapterAt(chapters, it) }
+        if (target != null && (thumbs != null || chapter != null)) {
             val w = 160.dp
-            val h = w / thumbs.aspect
+            val h = if (thumbs != null) w / thumbs.aspect else 0.dp
             Column(
                 // Follows the finger, kept inside the bar's width; sits above the bar.
                 Modifier.align(Alignment.TopStart).offset(x = (maxWidth - w) * (target / max).coerceIn(0f, 1f), y = -(h + 30.dp)).width(w),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(w, h).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
-                    picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                if (thumbs != null) {
+                    val index = thumbs.index(target)
+                    // Keeps the last picture up while the next one loads, so scrubbing doesn't flicker.
+                    val picture by produceState<ImageBitmap?>(null, thumbs, index) { value = thumbs.picture(index) }
+                    Box(Modifier.size(w, h).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
+                        picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    }
                 }
                 Text(
-                    formatDuration((target / 1000).toInt()),
+                    listOfNotNull(formatDuration((target / 1000).toInt()), chapter?.let { chapterLabel(chapters, it) }).joinToString(" · "),
                     Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -452,8 +464,8 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
             Box(Modifier.fillMaxHeight().fillMaxWidth((buffered / max).coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.35f)))
             if (chapters.isNotEmpty() && duration > 0) Canvas(Modifier.fillMaxSize()) {
                 val w = 1.5.dp.toPx()
-                for (start in chapters) {
-                    val f = start.toFloat() / max
+                for (c in chapters) {
+                    val f = c.startMs.toFloat() / max
                     if (f > 0f && f < 1f) drawLine(Color.Black.copy(alpha = 0.55f), Offset(f * size.width, 0f), Offset(f * size.width, size.height), strokeWidth = w)
                 }
             }
@@ -484,6 +496,12 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
         )
     }
 }
+
+/** The chapter playing at [positionMs]: the last one starting at or before it. */
+internal fun chapterAt(chapters: List<Chapter>, positionMs: Long): Chapter? = chapters.lastOrNull { it.startMs <= positionMs }
+
+/** A chapter's name, or "Chapter n" for the many files whose chapters have none. */
+private fun chapterLabel(chapters: List<Chapter>, c: Chapter) = c.name.ifBlank { "Chapter ${chapters.indexOf(c) + 1}" }
 
 @Composable
 private fun RoundIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
@@ -665,6 +683,14 @@ internal fun OptionsSheet(player: Player, timers: PlaybackTimers, host: PlayerHo
                 Dim("Switch the screen to the video's rate for smoother motion (may flash)")
             }
             Switch(matchFps, { matchFps = it; host.setMatchFrameRate(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Cinema.AccentFill))
+        }
+
+        if (host.chapters.isNotEmpty()) {
+            SheetTitle("Chapters")
+            val now = chapterAt(host.chapters, player.currentPosition)
+            host.chapters.forEach { c ->
+                ChoiceLine("${formatDuration((c.startMs / 1000).toInt())}  ${chapterLabel(host.chapters, c)}", c == now, true) { player.seekTo(c.startMs) }
+            }
         }
 
         SheetTitle("Media info")

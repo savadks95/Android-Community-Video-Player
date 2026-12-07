@@ -72,6 +72,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import app.tgplayer.Telegram
+import app.tgplayer.data.Chapter
 import app.tgplayer.data.Jellyfin
 import app.tgplayer.data.Library
 import app.tgplayer.data.MediaItem
@@ -127,8 +128,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private var currentUri by mutableStateOf<String?>(null)
     /** Intro/recap ranges of the current item (Jellyfin), for the Skip button. */
     private var skipRanges by mutableStateOf<List<Pair<String, LongRange>>>(emptyList())
-    /** Chapter start times (ms) of the current item (Jellyfin), for seek-bar tick marks. */
-    private var chapterMarks by mutableStateOf<List<Long>>(emptyList())
+    /** Chapters of the current item (Jellyfin), for the seek bar and the chapter list. */
+    private var chapterMarks by mutableStateOf<List<Chapter>>(emptyList())
     /** Length of the current Jellyfin item per the server, for a transcode whose stream doesn't say. */
     private var itemRunTimeMs = 0L
     /** The current Jellyfin file when this phone couldn't decode it and the server is converting it. */
@@ -646,7 +647,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             val details = Jellyfin.playback(id)
             if (skipRangesFor == mediaId) {
                 skipRanges = ranges
-                chapterMarks = details?.chapters.orEmpty().map { it.startMs }
+                chapterMarks = details?.chapters.orEmpty()
                 itemRunTimeMs = details?.runTimeMs ?: 0L
                 seekThumbsState = details?.trickplay?.let { SeekThumbs(id, it) }
             }
@@ -1012,8 +1013,8 @@ interface PlayerHost {
     fun setSubtitleDelay(ms: Long): Boolean
     /** (kind, range in ms) the viewer can skip: Jellyfin intros and recaps. */
     val skippable: List<Pair<String, LongRange>>
-    /** Chapter start times (ms) for seek-bar tick marks; empty when the item has none. */
-    val chapters: List<Long>
+    /** The playing video's chapters (seek-bar marks, names, the chapter list); empty when it has none. */
+    val chapters: List<Chapter>
     /** Seek preview pictures for the seek bar, or null when there are none. */
     val seekThumbs: SeekThumbs?
     fun cycleRotation(): String
