@@ -15,6 +15,12 @@ import java.util.UUID
 /** A signed-in Jellyfin server. Only the access token is kept, never the password. */
 data class JellyfinServer(val url: String, val name: String, val userId: String, val userName: String, val token: String)
 
+/** A chapter of a video: where it starts (ms) and its name ("" when it has none). */
+data class Chapter(val startMs: Long, val name: String)
+
+/** What the player uses of a Jellyfin item beyond its stream: length and chapters. */
+data class JellyfinPlayback(val runTimeMs: Long, val chapters: List<Chapter>)
+
 /** One item from the server: a library, folder, series, season, movie or episode. */
 data class JellyfinItem(
     val id: String,
@@ -159,6 +165,23 @@ object Jellyfin {
     /** Direct play of the original file, for the player. */
     fun streamUrl(itemId: String): String? = server?.let { "${it.url}/Videos/$itemId/stream?static=true&api_key=${it.token}" }
 
+    /**
+     * The server converting the file as it streams, for a phone that can't decode part of it: video and audio are
+     * each copied as-is when [copyVideo]/[copyAudio], else re-encoded to H.264 / AAC (every Android phone decodes
+     * AAC; DTS and TrueHD aren't in the bundled FFmpeg). It starts at [startMs] and its clock counts from 0 there.
+     * The server serves no byte ranges for a transcode, so a seek means a new URL.
+     * tails: progressive MKV only — the server this was built against (12.4) offers no HLS route. Subtitles built
+     * into the file are dropped; the server's subtitle files still load beside it.
+     */
+    fun transcodeUrl(itemId: String, copyVideo: Boolean, copyAudio: Boolean, startMs: Long, playSessionId: String): String? = server?.let {
+        "${it.url}/Videos/$itemId/stream.mkv?static=false&mediaSourceId=$itemId&deviceId=${deviceId()}&playSessionId=$playSessionId" +
+            "&videoCodec=${if (copyVideo) "copy" else "h264"}&audioCodec=${if (copyAudio) "copy" else "aac"}&maxAudioChannels=6" +
+            "&startTimeTicks=${startMs * 10_000}&api_key=${it.token}"
+    }
+
+    /** Whether [url] is a [transcodeUrl]: made while it's read, so it must be read once, front to back. */
+    fun isTranscode(url: String): Boolean = "/Videos/" in url && "static=false" in url
+
     fun itemId(uri: String): String? = uri.takeIf { it.startsWith("$SCHEME://item/") }?.substringAfterLast('/')
 
     /**
@@ -175,18 +198,20 @@ object Jellyfin {
         }.getOrDefault(emptyList())
     }
 
-    /**
-     * Chapter start times (ms) the server holds for an item, for tick marks on the seek bar. Empty when the
-     * item has no chapters. Names are dropped: the bar shows marks, not labels.
-     */
-    suspend fun chapters(itemId: String): List<Long> = withContext(Dispatchers.IO) {
-        val s = server ?: return@withContext emptyList()
-        runCatching {
-            val array = JSONObject(request(s.url, "/Items/$itemId?userId=${s.userId}&fields=Chapters", s.token))
-                .optJSONArray("Chapters") ?: JSONArray()
-            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-                .map { it.optLong("StartPositionTicks") / 10_000 }
-        }.getOrDefault(emptyList())
+    /** What the player uses of an item beyond its stream (one request), or null when the server can't be asked. */
+    suspend fun playback(itemId: String): JellyfinPlayback? = withContext(Dispatchers.IO) {
+        val s = server ?: return@withContext null
+        runCatching { parsePlayback(JSONObject(request(s.url, "/Items/$itemId?userId=${s.userId}", s.token))) }.getOrNull()
+    }
+
+    /** The parts of a BaseItemDto the player uses. Pure, so tests can feed it a saved server reply. */
+    internal fun parsePlayback(o: JSONObject): JellyfinPlayback {
+        val chapters = o.optJSONArray("Chapters") ?: JSONArray()
+        return JellyfinPlayback(
+            runTimeMs = o.optLong("RunTimeTicks") / 10_000,
+            chapters = (0 until chapters.length()).mapNotNull { chapters.optJSONObject(it) }
+                .map { Chapter(it.optLong("StartPositionTicks") / 10_000, it.optString("Name")) },
+        )
     }
 
     /** Tells the server where playback stopped; past 90% it marks the item played. */

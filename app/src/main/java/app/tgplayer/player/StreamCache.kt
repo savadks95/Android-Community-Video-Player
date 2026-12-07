@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultHttpDataSource
+import app.tgplayer.data.Jellyfin
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import java.io.File
@@ -55,7 +56,8 @@ object StreamCache {
     /** The player moved to [uri]: download it ahead (progressive files only), stop the previous one. */
     @Synchronized
     fun readAhead(context: Context, uri: Uri) {
-        if (!Settings.readAhead || Util.inferContentType(uri) != C.CONTENT_TYPE_OTHER) return cancel()
+        // A Jellyfin transcode is made as it's read (no byte ranges): the player reads it once, straight from HTTP.
+        if (!Settings.readAhead || Util.inferContentType(uri) != C.CONTENT_TYPE_OTHER || Jellyfin.isTranscode(uri.toString())) return cancel()
         val next = download(context, uri)
         if (current !== next) current?.stop()
         current = next

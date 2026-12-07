@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.cast.Cast
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -94,10 +96,12 @@ import app.tgplayer.ui.VideoAdBox
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.UUID
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -125,6 +129,13 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private var skipRanges by mutableStateOf<List<Pair<String, LongRange>>>(emptyList())
     /** Chapter start times (ms) of the current item (Jellyfin), for seek-bar tick marks. */
     private var chapterMarks by mutableStateOf<List<Long>>(emptyList())
+    /** Length of the current Jellyfin item per the server, for a transcode whose stream doesn't say. */
+    private var itemRunTimeMs = 0L
+    /** The current Jellyfin file when this phone couldn't decode it and the server is converting it. */
+    private var transcode: Transcode? = null
+    /** A seek during a transcode waits for the drag to settle, so it starts one new encode, not dozens. */
+    private var transcodeSeek: Job? = null
+    private var transcodeSeekTo: Long? = null
     private var skipRangesFor: String? = null
     private var subtitleDelayState by mutableStateOf(0L)
     /** The current item's subtitle files before any timing shift, so shifts don't add up. */
@@ -196,7 +207,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(e: PlaybackException) {
-            error = describe(e)
+            if (!transcodeAfterError(e)) error = describe(e)
         }
 
         override fun onMediaItemTransition(mediaItem: ExoItem?, reason: Int) {
@@ -209,6 +220,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         override fun onTracksChanged(tracks: Tracks) {
             if (tracks.isEmpty) return
             audioOnly = !tracks.containsType(C.TRACK_TYPE_VIDEO)
+            transcodeIfUndecodable(tracks)
             reattachCachedSubtitle(tracks)
         }
 
@@ -402,6 +414,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     @Composable
     private fun PlayerScreen() {
         val p = player
+        val ui = remember(p) { p?.let { TranscodeAwarePlayer(it) } }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { context ->
@@ -424,8 +437,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (p != null && !inPip) {
-                if (audioOnly) MusicPlayerScreen(p, this@PlayerActivity) { FallbackArt(it) } else PlayerOverlay(p, this@PlayerActivity, false)
+            if (ui != null && !inPip) {
+                if (audioOnly) MusicPlayerScreen(ui, this@PlayerActivity) { FallbackArt(it) } else PlayerOverlay(ui, this@PlayerActivity, false)
             }
             // Telegram's video ads (required by the Telegram API terms); hidden, and their timers paused, in picture-in-picture.
             adRef?.takeIf { !audioOnly }?.let { ref ->
@@ -591,19 +604,108 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         skipRangesFor = mediaId
         skipRanges = emptyList()
         chapterMarks = emptyList()
+        itemRunTimeMs = 0L
         val id = Jellyfin.itemId(mediaId) ?: return
         lifecycleScope.launch {
             val ranges = Jellyfin.skippable(id)
-            val chaps = Jellyfin.chapters(id)
+            val details = Jellyfin.playback(id)
             if (skipRangesFor == mediaId) {
                 skipRanges = ranges
-                chapterMarks = chaps
+                chapterMarks = details?.chapters.orEmpty().map { it.startMs }
+                itemRunTimeMs = details?.runTimeMs ?: 0L
             }
         }
     }
 
     override val skippable get() = skipRanges
     override val chapters get() = chapterMarks
+
+    // ─── Jellyfin transcode fallback ─────────────────────────────────────────
+
+    /** A Jellyfin file playing as a server transcode that began at [startMs] of the film. */
+    private data class Transcode(
+        val mediaId: String, val itemId: String, val copyVideo: Boolean, val copyAudio: Boolean,
+        val startMs: Long, val durationMs: Long, val session: String,
+    )
+
+    /**
+     * Jellyfin plays the original file. When none of its audio tracks (DTS, TrueHD…) or none of its video tracks can
+     * be decoded here, ask the server to convert just that part and carry on from the same spot. The player's own
+     * capability check decides, so there's no codec list to keep up to date.
+     */
+    private fun transcodeIfUndecodable(tracks: Tracks) {
+        val p = player ?: return
+        val item = p.currentMediaItem ?: return
+        val id = Jellyfin.itemId(item.mediaId) ?: return
+        if (transcode?.mediaId == item.mediaId) return
+        fun decodable(type: Int) = !tracks.containsType(type) ||
+            tracks.groups.any { g -> g.type == type && (0 until g.length).any { g.isTrackSupported(it) } }
+        val video = decodable(C.TRACK_TYPE_VIDEO)
+        val audio = decodable(C.TRACK_TYPE_AUDIO)
+        if (video && audio) return
+        startTranscode(p, item.mediaId, id, copyVideo = video, copyAudio = audio)
+    }
+
+    /** A decoder that took the format but then failed: have the server convert both streams. False when it can't help. */
+    private fun transcodeAfterError(e: PlaybackException): Boolean {
+        if (e.errorCode != PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED &&
+            e.errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+        ) return false
+        val p = player ?: return false
+        val item = p.currentMediaItem ?: return false
+        val id = Jellyfin.itemId(item.mediaId) ?: return false
+        if (transcode?.mediaId == item.mediaId) return false // the transcode itself failed: show the error
+        startTranscode(p, item.mediaId, id, copyVideo = false, copyAudio = false)
+        return true
+    }
+
+    private fun startTranscode(p: Player, mediaId: String, itemId: String, copyVideo: Boolean, copyAudio: Boolean) {
+        val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: itemRunTimeMs
+        val t = Transcode(mediaId, itemId, copyVideo, copyAudio, p.currentPosition.coerceAtLeast(0), duration, UUID.randomUUID().toString())
+        playTranscode(p, t)
+    }
+
+    /** Points the current item at a transcode beginning at [t].startMs (a new URI, so the player rebuilds its source). */
+    private fun playTranscode(p: Player, t: Transcode) {
+        val item = p.currentMediaItem?.takeIf { it.mediaId == t.mediaId } ?: return
+        val url = Jellyfin.transcodeUrl(t.itemId, t.copyVideo, t.copyAudio, t.startMs, t.session) ?: return
+        transcode = t
+        error = null
+        val index = p.currentMediaItemIndex
+        p.replaceMediaItem(index, item.buildUpon().setUri(url).build())
+        p.seekTo(index, 0)
+        p.prepare() // also leaves an error state, when this follows a decoder failure
+    }
+
+    /**
+     * The player as the controls see it. A transcode's clock starts at 0 where it began and it can't seek, so this
+     * adds the start back and turns a seek into a new transcode there, once the drag settles.
+     * tails: the notification and lock screen read the session itself and show the transcode's own clock.
+     */
+    @OptIn(UnstableApi::class)
+    private inner class TranscodeAwarePlayer(p: Player) : ForwardingPlayer(p) {
+        private val active get() = transcode?.takeIf { it.mediaId == wrappedPlayer.currentMediaItem?.mediaId }
+        override fun getCurrentPosition(): Long = active?.let { transcodeSeekTo ?: (it.startMs + super.getCurrentPosition()) } ?: super.getCurrentPosition()
+        override fun getContentPosition(): Long = active?.let { transcodeSeekTo ?: (it.startMs + super.getContentPosition()) } ?: super.getContentPosition()
+        override fun getBufferedPosition(): Long = active?.let { it.startMs + super.getBufferedPosition() } ?: super.getBufferedPosition()
+        override fun getDuration(): Long = active?.durationMs?.takeIf { it > 0 } ?: super.getDuration()
+
+        override fun seekTo(positionMs: Long) {
+            val t = active ?: return super.seekTo(positionMs)
+            val target = positionMs.coerceIn(0, if (t.durationMs > 1_000) t.durationMs - 1_000 else Long.MAX_VALUE)
+            transcodeSeekTo = target
+            transcodeSeek?.cancel()
+            transcodeSeek = lifecycleScope.launch {
+                delay(400)
+                transcodeSeekTo = null
+                playTranscode(wrappedPlayer, t.copy(startMs = target))
+            }
+        }
+
+        override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+            if (active != null && mediaItemIndex == wrappedPlayer.currentMediaItemIndex) seekTo(positionMs) else super.seekTo(mediaItemIndex, positionMs)
+        }
+    }
     override val subtitleDelayMs get() = subtitleDelayState
 
     /**
@@ -709,7 +811,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     // ─── Lifecycle ───────────────────────────────────────────────────────────
 
     private fun saveProgress() {
-        val p = player ?: return
+        val p = player?.let { TranscodeAwarePlayer(it) } ?: return // the film's own times during a transcode
         val position = p.currentPosition
         if (position <= 0) return
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
