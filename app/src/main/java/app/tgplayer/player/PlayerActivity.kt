@@ -269,7 +269,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         val index = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, uris.lastIndex)
         // Off the main thread: it reads folders for subtitles, and a long folder playlist froze the screen (ANR).
         val folderSubs = HashMap<String, List<File>>() // each folder listed once, not once per video
-        val items = withContext(Dispatchers.IO) { uris.mapIndexed { i, u -> buildItem(u, titles?.getOrNull(i), folderSubs) } }
+        val items = withContext(Dispatchers.IO) { uris.mapIndexed { i, u -> buildItem(u, titles?.getOrNull(i), folderSubs, withServerSubs = i == index) } }
         val start = if (Settings.resume) Store.history(uris[index])?.takeIf { it.positionMs > 5_000 && it.fraction < 0.95f }?.positionMs ?: 0L else 0L
         audioOnly = playableKind(null, Uri.parse(uris[index]).lastPathSegment) == MediaKind.AUDIO
         // Register a link for disk read-ahead before the player's first request (the service also does it on track changes).
@@ -278,9 +278,31 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         controller.prepare()
         controller.play()
         syncFromPlayer(controller)
+        // The rest of a Jellyfin queue gets the server's subtitle files in the background, well before each one plays.
+        lifecycleScope.launch {
+            items.forEachIndexed { i, item ->
+                if (i == index || Jellyfin.itemId(item.mediaId) == null) return@forEachIndexed
+                val subs = serverSubtitles(item.mediaId).ifEmpty { return@forEachIndexed }
+                // Still the same queue, and not the one playing (its source is already built).
+                if (i >= controller.mediaItemCount || controller.getMediaItemAt(i).mediaId != item.mediaId || i == controller.currentMediaItemIndex) return@forEachIndexed
+                controller.replaceMediaItem(i, item.buildUpon().setSubtitleConfigurations(item.localConfiguration?.subtitleConfigurations.orEmpty() + subs).build())
+            }
+        }
     }
 
-    private suspend fun buildItem(uriString: String, title: String?, folderSubs: MutableMap<String, List<File>>): ExoItem {
+    /** The subtitle files the Jellyfin server keeps beside a video's file; its stream carries only those inside the file. */
+    private suspend fun serverSubtitles(uriString: String): List<ExoItem.SubtitleConfiguration> {
+        val id = Jellyfin.itemId(uriString) ?: return emptyList()
+        return Jellyfin.playback(id)?.subtitles.orEmpty().mapNotNull { sub ->
+            val url = Jellyfin.subtitleUrl(id, sub) ?: return@mapNotNull null
+            val mime = subtitleMime(url) ?: return@mapNotNull null
+            ExoItem.SubtitleConfiguration.Builder(Uri.parse(url)).setMimeType(mime).setLabel(sub.title).setLanguage(sub.language)
+                .setSelectionFlags((if (sub.isDefault) C.SELECTION_FLAG_DEFAULT else 0) or (if (sub.isForced) C.SELECTION_FLAG_FORCED else 0))
+                .build()
+        }
+    }
+
+    private suspend fun buildItem(uriString: String, title: String?, folderSubs: MutableMap<String, List<File>>, withServerSubs: Boolean = false): ExoItem {
         val uri = Uri.parse(uriString)
         // Library items from Telegram keep their tgmsg:// id (history keys on it); play the file behind it.
         val playUri = when (uri.scheme) {
@@ -316,7 +338,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             // not sent to controllers). Upgrade path: make mediaId opaque and key history on localConfiguration.uri.
             .setMediaId(uriString)
             .setUri(playUri)
-            .setSubtitleConfigurations(subs)
+            .setSubtitleConfigurations(if (withServerSubs) subs + serverSubtitles(uriString) else subs)
             // Music keeps the artist and album from the file's own tags (the session merges them in); other files show their source.
             .setMediaMetadata(
                 MediaMetadata.Builder().setTitle(name)

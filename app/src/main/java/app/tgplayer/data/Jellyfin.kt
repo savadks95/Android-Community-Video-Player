@@ -18,8 +18,11 @@ data class JellyfinServer(val url: String, val name: String, val userId: String,
 /** A chapter of a video: where it starts (ms) and its name ("" when it has none). */
 data class Chapter(val startMs: Long, val name: String)
 
-/** What the player uses of a Jellyfin item beyond its stream: length and chapters. */
-data class JellyfinPlayback(val runTimeMs: Long, val chapters: List<Chapter>)
+/** A subtitle file the server keeps beside a video: its stream index, format and labels. */
+data class JellyfinSubtitle(val index: Int, val codec: String, val language: String?, val title: String, val isDefault: Boolean, val isForced: Boolean)
+
+/** What the player uses of a Jellyfin item beyond its stream: length, chapters, the server's subtitle files. */
+data class JellyfinPlayback(val runTimeMs: Long, val chapters: List<Chapter>, val subtitles: List<JellyfinSubtitle>)
 
 /** One item from the server: a library, folder, series, season, movie or episode. */
 data class JellyfinItem(
@@ -198,19 +201,54 @@ object Jellyfin {
         }.getOrDefault(emptyList())
     }
 
-    /** What the player uses of an item beyond its stream (one request), or null when the server can't be asked. */
+    /**
+     * What the player uses of an item beyond its stream (one request), or null when the server can't be asked.
+     * The last answer is kept: the subtitles, chapters and transcode length of one video all come from it.
+     */
     suspend fun playback(itemId: String): JellyfinPlayback? = withContext(Dispatchers.IO) {
+        lastPlayback?.takeIf { it.first == itemId }?.let { return@withContext it.second }
         val s = server ?: return@withContext null
         runCatching { parsePlayback(JSONObject(request(s.url, "/Items/$itemId?userId=${s.userId}", s.token))) }.getOrNull()
+            ?.also { lastPlayback = itemId to it }
+    }
+
+    @Volatile private var lastPlayback: Pair<String, JellyfinPlayback>? = null
+
+    /**
+     * A server subtitle file, as the player can read it: SSA/ASS and WebVTT as they are (keeping styling), any other
+     * text format converted by the server to SubRip. The endpoint needs no token, so the URL carries none.
+     */
+    fun subtitleUrl(itemId: String, sub: JellyfinSubtitle): String? = server?.let {
+        val format = when (sub.codec.lowercase()) {
+            "ass", "ssa" -> "ass"
+            "vtt", "webvtt" -> "vtt"
+            else -> "srt"
+        }
+        "${it.url}/Videos/$itemId/$itemId/Subtitles/${sub.index}/Stream.$format"
     }
 
     /** The parts of a BaseItemDto the player uses. Pure, so tests can feed it a saved server reply. */
     internal fun parsePlayback(o: JSONObject): JellyfinPlayback {
         val chapters = o.optJSONArray("Chapters") ?: JSONArray()
+        val streams = o.optJSONArray("MediaStreams") ?: JSONArray()
         return JellyfinPlayback(
             runTimeMs = o.optLong("RunTimeTicks") / 10_000,
             chapters = (0 until chapters.length()).mapNotNull { chapters.optJSONObject(it) }
                 .map { Chapter(it.optLong("StartPositionTicks") / 10_000, it.optString("Name")) },
+            // Only external text files: subtitles inside the file already come with the stream, and picture-based
+            // ones (PGS, VobSub) can't be served as text.
+            subtitles = (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }
+                .filter { it.optString("Type") == "Subtitle" && it.optBoolean("IsExternal") && it.optBoolean("IsTextSubtitleStream") }
+                .map {
+                    JellyfinSubtitle(
+                        index = it.optInt("Index"),
+                        codec = it.optString("Codec"),
+                        language = it.optString("Language").ifEmpty { null },
+                        title = it.optString("DisplayTitle").ifEmpty { it.optString("Title") }.ifEmpty { "Server subtitle" },
+                        isDefault = it.optBoolean("IsDefault"),
+                        isForced = it.optBoolean("IsForced"),
+                    )
+                },
         )
     }
 
