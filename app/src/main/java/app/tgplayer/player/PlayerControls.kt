@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -73,6 +76,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -83,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -94,6 +99,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -341,7 +347,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                         .safeDrawingPadding().padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview, host.chapters) { player.seekTo(it); touch() }
+                    SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview, host.chapters, host.seekThumbs) { player.seekTo(it); touch() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${formatDuration((position / 1000).toInt())} / ${formatDuration((duration / 1000).toInt())}",
@@ -406,10 +412,11 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
 /**
  * Seek bar with what's buffered (white) and, for Telegram/links, what's downloaded to disk (cyan) behind it.
  * [chapters] (start times in ms) draw as dark notches on the track, like the Jellyfin client; empty for none.
+ * With [thumbs], dragging (or a swipe-seek [preview]) shows the picture and time at that spot above the bar.
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, chapters: List<Long> = emptyList(), onSeek: (Long) -> Unit) {
+internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, chapters: List<Long> = emptyList(), thumbs: SeekThumbs? = null, onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var lastSeek by remember { mutableStateOf(0L) }
     val max = duration.coerceAtLeast(1).toFloat()
@@ -417,7 +424,29 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
     LaunchedEffect(position, preview, max) {
         if (!dragging) state.value = (preview ?: position).toFloat().coerceIn(0f, max)
     }
-    Box(contentAlignment = Alignment.Center) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val target = if (dragging) state.value.toLong() else preview
+        if (thumbs != null && target != null) {
+            val index = thumbs.index(target)
+            // Keeps the last picture up while the next one loads, so scrubbing doesn't flicker.
+            val picture by produceState<ImageBitmap?>(null, thumbs, index) { value = thumbs.picture(index) }
+            val w = 160.dp
+            val h = w / thumbs.aspect
+            Column(
+                // Follows the finger, kept inside the bar's width; sits above the bar.
+                Modifier.align(Alignment.TopStart).offset(x = (maxWidth - w) * (target / max).coerceIn(0f, 1f), y = -(h + 30.dp)).width(w),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(w, h).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
+                    picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                }
+                Text(
+                    formatDuration((target / 1000).toInt()),
+                    Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = Color.White, style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
         Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
             downloaded?.let { Box(Modifier.fillMaxHeight().fillMaxWidth(it.coerceIn(0f, 1f)).background(Cinema.AccentText.copy(alpha = 0.45f))) }
             Box(Modifier.fillMaxHeight().fillMaxWidth((buffered / max).coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.35f)))

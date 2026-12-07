@@ -21,8 +21,14 @@ data class Chapter(val startMs: Long, val name: String)
 /** A subtitle file the server keeps beside a video: its stream index, format and labels. */
 data class JellyfinSubtitle(val index: Int, val codec: String, val language: String?, val title: String, val isDefault: Boolean, val isForced: Boolean)
 
-/** What the player uses of a Jellyfin item beyond its stream: length, chapters, the server's subtitle files. */
-data class JellyfinPlayback(val runTimeMs: Long, val chapters: List<Chapter>, val subtitles: List<JellyfinSubtitle>)
+/**
+ * A video's seek preview pictures ("trickplay"): JPEG sheets of [tileWidth] × [tileHeight] pictures, each
+ * [width] × [height], one every [intervalMs]; [count] in all.
+ */
+data class Trickplay(val width: Int, val height: Int, val tileWidth: Int, val tileHeight: Int, val count: Int, val intervalMs: Int)
+
+/** What the player uses of a Jellyfin item beyond its stream: length, chapters, subtitle files, seek pictures. */
+data class JellyfinPlayback(val runTimeMs: Long, val chapters: List<Chapter>, val subtitles: List<JellyfinSubtitle>, val trickplay: Trickplay?)
 
 /** One item from the server: a library, folder, series, season, movie or episode. */
 data class JellyfinItem(
@@ -227,6 +233,12 @@ object Jellyfin {
         "${it.url}/Videos/$itemId/$itemId/Subtitles/${sub.index}/Stream.$format"
     }
 
+    /** Sheet [index] of an item's [width]-wide trickplay set, as JPEG bytes, or null if it can't be had. */
+    suspend fun trickplaySheet(itemId: String, width: Int, index: Int): ByteArray? = withContext(Dispatchers.IO) {
+        val s = server ?: return@withContext null
+        runCatching { requestBytes(s.url, "/Videos/$itemId/Trickplay/$width/$index.jpg?mediaSourceId=$itemId", s.token) }.getOrNull()
+    }
+
     /** The parts of a BaseItemDto the player uses. Pure, so tests can feed it a saved server reply. */
     internal fun parsePlayback(o: JSONObject): JellyfinPlayback {
         val chapters = o.optJSONArray("Chapters") ?: JSONArray()
@@ -249,6 +261,15 @@ object Jellyfin {
                         isForced = it.optBoolean("IsForced"),
                     )
                 },
+            // { mediaSourceId: { width: info } }: the first source, its smallest pictures (all a seek preview needs).
+            trickplay = o.optJSONObject("Trickplay")?.let { bySource ->
+                bySource.keys().asSequence().firstNotNullOfOrNull { bySource.optJSONObject(it) }?.let { byWidth ->
+                    byWidth.keys().asSequence().mapNotNull { byWidth.optJSONObject(it) }.map {
+                        Trickplay(it.optInt("Width"), it.optInt("Height"), it.optInt("TileWidth"), it.optInt("TileHeight"), it.optInt("ThumbnailCount"), it.optInt("Interval"))
+                    }.filter { it.width > 0 && it.height > 0 && it.tileWidth > 0 && it.tileHeight > 0 && it.count > 0 && it.intervalMs > 0 }
+                        .minByOrNull { it.width }
+                }
+            },
         )
     }
 
@@ -311,12 +332,7 @@ object Jellyfin {
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.setRequestProperty("Accept", "application/json")
-            // The header Jellyfin's AuthorizationContext parses: client, device and (once signed in) the token.
-            val tokenPart = token?.let { ", Token=\"$it\"" }.orEmpty()
-            c.setRequestProperty(
-                "Authorization",
-                "MediaBrowser Client=\"TG Player\", Device=\"Android\", DeviceId=\"${deviceId()}\", Version=\"${BuildConfig.VERSION_NAME}\"$tokenPart",
-            )
+            c.setRequestProperty("Authorization", authorization(token))
             if (jsonBody != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
@@ -327,6 +343,26 @@ object Jellyfin {
                 401 -> throw IOException(if (token == null) "Wrong user name or password" else "Jellyfin signed this device out; sign in again")
                 else -> throw HttpDownload.HttpStatusException(c.responseCode)
             }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** The header Jellyfin's AuthorizationContext parses: client, device and (once signed in) the token. */
+    private fun authorization(token: String?): String {
+        val tokenPart = token?.let { ", Token=\"$it\"" }.orEmpty()
+        return "MediaBrowser Client=\"TG Player\", Device=\"Android\", DeviceId=\"${deviceId()}\", Version=\"${BuildConfig.VERSION_NAME}\"$tokenPart"
+    }
+
+    /** A binary GET (images), authorized like [request]. */
+    private fun requestBytes(base: String, path: String, token: String): ByteArray {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("Authorization", authorization(token))
+            if (c.responseCode !in 200..299) throw HttpDownload.HttpStatusException(c.responseCode)
+            return c.inputStream.use { it.readBytes() }
         } finally {
             c.disconnect()
         }

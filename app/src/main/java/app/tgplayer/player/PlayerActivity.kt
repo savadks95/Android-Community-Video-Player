@@ -139,6 +139,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     /** The Jellyfin item this device last told the server it's playing, and where it was at the last tick. */
     private var jellyfinPlay: JellyfinPlay? = null
     private var jellyfinPositionMs = 0L
+    /** Seek preview pictures of the current Jellyfin item, when its server made them. */
+    private var seekThumbsState by mutableStateOf<SeekThumbs?>(null)
     private var skipRangesFor: String? = null
     private var subtitleDelayState by mutableStateOf(0L)
     /** The current item's subtitle files before any timing shift, so shifts don't add up. */
@@ -637,6 +639,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         skipRanges = emptyList()
         chapterMarks = emptyList()
         itemRunTimeMs = 0L
+        seekThumbsState = null
         val id = Jellyfin.itemId(mediaId) ?: return
         lifecycleScope.launch {
             val ranges = Jellyfin.skippable(id)
@@ -645,12 +648,14 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
                 skipRanges = ranges
                 chapterMarks = details?.chapters.orEmpty().map { it.startMs }
                 itemRunTimeMs = details?.runTimeMs ?: 0L
+                seekThumbsState = details?.trickplay?.let { SeekThumbs(id, it) }
             }
         }
     }
 
     override val skippable get() = skipRanges
     override val chapters get() = chapterMarks
+    override val seekThumbs get() = seekThumbsState
 
     // ─── Jellyfin playback reports ───────────────────────────────────────────
 
@@ -1009,6 +1014,8 @@ interface PlayerHost {
     val skippable: List<Pair<String, LongRange>>
     /** Chapter start times (ms) for seek-bar tick marks; empty when the item has none. */
     val chapters: List<Long>
+    /** Seek preview pictures for the seek bar, or null when there are none. */
+    val seekThumbs: SeekThumbs?
     fun cycleRotation(): String
     /** Whether the display is asked to match the video's frame rate. */
     val matchFrameRate: Boolean
