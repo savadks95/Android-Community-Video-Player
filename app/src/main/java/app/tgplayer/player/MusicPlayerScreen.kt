@@ -283,7 +283,7 @@ private fun TitleTexts(title: String, artist: String?, album: String?, showAlbum
 /** Seek bar plus the elapsed / remaining times. */
 @Composable
 private fun SeekArea(position: Long, duration: Long, buffered: Long, host: PlayerHost, onSeek: (Long) -> Unit) {
-    SeekBar(position, duration, buffered, host.downloadedFraction, null, onSeek)
+    SeekBar(position, duration, buffered, host.downloadedFraction, null, onSeek = onSeek)
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
         Text(formatDuration((position / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cinema.TextDim)
         Spacer(Modifier.weight(1f))

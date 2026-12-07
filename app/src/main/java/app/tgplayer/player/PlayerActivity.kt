@@ -123,6 +123,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private var currentUri by mutableStateOf<String?>(null)
     /** Intro/recap ranges of the current item (Jellyfin), for the Skip button. */
     private var skipRanges by mutableStateOf<List<Pair<String, LongRange>>>(emptyList())
+    /** Chapter start times (ms) of the current item (Jellyfin), for seek-bar tick marks. */
+    private var chapterMarks by mutableStateOf<List<Long>>(emptyList())
     private var skipRangesFor: String? = null
     private var subtitleDelayState by mutableStateOf(0L)
     /** The current item's subtitle files before any timing shift, so shifts don't add up. */
@@ -588,14 +590,20 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         if (mediaId == skipRangesFor) return
         skipRangesFor = mediaId
         skipRanges = emptyList()
+        chapterMarks = emptyList()
         val id = Jellyfin.itemId(mediaId) ?: return
         lifecycleScope.launch {
             val ranges = Jellyfin.skippable(id)
-            if (skipRangesFor == mediaId) skipRanges = ranges
+            val chaps = Jellyfin.chapters(id)
+            if (skipRangesFor == mediaId) {
+                skipRanges = ranges
+                chapterMarks = chaps
+            }
         }
     }
 
     override val skippable get() = skipRanges
+    override val chapters get() = chapterMarks
     override val subtitleDelayMs get() = subtitleDelayState
 
     /**
@@ -822,6 +830,8 @@ interface PlayerHost {
     fun setSubtitleDelay(ms: Long): Boolean
     /** (kind, range in ms) the viewer can skip: Jellyfin intros and recaps. */
     val skippable: List<Pair<String, LongRange>>
+    /** Chapter start times (ms) for seek-bar tick marks; empty when the item has none. */
+    val chapters: List<Long>
     fun cycleRotation(): String
     /** Whether the display is asked to match the video's frame rate. */
     val matchFrameRate: Boolean

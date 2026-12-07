@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -80,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
@@ -339,7 +341,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                         .safeDrawingPadding().padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview) { player.seekTo(it); touch() }
+                    SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview, host.chapters) { player.seekTo(it); touch() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${formatDuration((position / 1000).toInt())} / ${formatDuration((duration / 1000).toInt())}",
@@ -401,10 +403,13 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
     }
 }
 
-/** Seek bar with what's buffered (white) and, for Telegram/links, what's downloaded to disk (cyan) behind it. */
+/**
+ * Seek bar with what's buffered (white) and, for Telegram/links, what's downloaded to disk (cyan) behind it.
+ * [chapters] (start times in ms) draw as dark notches on the track, like the Jellyfin client; empty for none.
+ */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, onSeek: (Long) -> Unit) {
+internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded: Float?, preview: Long?, chapters: List<Long> = emptyList(), onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var lastSeek by remember { mutableStateOf(0L) }
     val max = duration.coerceAtLeast(1).toFloat()
@@ -416,6 +421,13 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
         Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
             downloaded?.let { Box(Modifier.fillMaxHeight().fillMaxWidth(it.coerceIn(0f, 1f)).background(Cinema.AccentText.copy(alpha = 0.45f))) }
             Box(Modifier.fillMaxHeight().fillMaxWidth((buffered / max).coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.35f)))
+            if (chapters.isNotEmpty() && duration > 0) Canvas(Modifier.fillMaxSize()) {
+                val w = 1.5.dp.toPx()
+                for (start in chapters) {
+                    val f = start.toFloat() / max
+                    if (f > 0f && f < 1f) drawLine(Color.Black.copy(alpha = 0.55f), Offset(f * size.width, 0f), Offset(f * size.width, size.height), strokeWidth = w)
+                }
+            }
         }
         val colors = SliderDefaults.colors(
             thumbColor = Color.White, activeTrackColor = Cinema.AccentFill, inactiveTrackColor = Color.Transparent,

@@ -3,6 +3,23 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-07] feature | Chapter tick marks on the video seek bar (Jellyfin)
+The official Jellyfin client shows chapter marks on the scrubber; ours didn't. Added them,
+reusing the exact `skippable` (intro/recap) pattern since chapters are the same shape of
+server-side timeline data. New `Jellyfin.chapters(itemId): List<Long>` (start times in ms)
+hits `/Items/{id}?userId=…&fields=Chapters` and reads `Chapters[].StartPositionTicks/10000`;
+names dropped (marks, not labels). `PlayerActivity` loads it alongside skip ranges in
+`loadSkipRanges` (same media-change trigger, same per-item guard), exposed via new
+`PlayerHost.chapters`. `SeekBar` gained a defaulted `chapters` param and draws dark 1.5dp
+`Canvas` notches at `start/duration`, inside the background-track Box so they share
+coordinates with the buffered bar (marks under the played accent are masked — only upcoming
+chapters show, which is what matters). Source is Jellyfin-only: Media3 exposes no container
+chapters API, so local/Telegram/SMB files simply get no marks ("if available"). Music
+`SeekArea` call updated to `onSeek = onSeek` (named) so the new param doesn't shift it.
+tails: no scrub-time chapter-name tooltip and no tap-to-chapter — marks only, matching the
+request. Verified: `:app:compileDebugKotlin` BUILD SUCCESSFUL; on-device look not tested
+(user tests on device).
+
 ## [2026-12-05] feature | Music Now-Playing layout switch (prototype)
 Prototype from a UI/UX study of two music apps (OpenTune, melo). `MusicPlayerScreen`
 was one fixed arrangement; it now has three the user picks live: **Classic** (the old

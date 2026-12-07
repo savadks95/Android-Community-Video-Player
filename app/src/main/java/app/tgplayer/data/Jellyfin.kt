@@ -175,6 +175,20 @@ object Jellyfin {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Chapter start times (ms) the server holds for an item, for tick marks on the seek bar. Empty when the
+     * item has no chapters. Names are dropped: the bar shows marks, not labels.
+     */
+    suspend fun chapters(itemId: String): List<Long> = withContext(Dispatchers.IO) {
+        val s = server ?: return@withContext emptyList()
+        runCatching {
+            val array = JSONObject(request(s.url, "/Items/$itemId?userId=${s.userId}&fields=Chapters", s.token))
+                .optJSONArray("Chapters") ?: JSONArray()
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                .map { it.optLong("StartPositionTicks") / 10_000 }
+        }.getOrDefault(emptyList())
+    }
+
     /** Tells the server where playback stopped; past 90% it marks the item played. */
     suspend fun reportStopped(itemId: String, positionMs: Long) = withContext(Dispatchers.IO) {
         val s = server ?: return@withContext
