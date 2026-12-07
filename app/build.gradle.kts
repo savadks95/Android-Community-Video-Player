@@ -24,6 +24,11 @@ val wyzieApiKey = localProps.getProperty("wyzie.apiKey")?.trim().orEmpty()
 val subdlApiKey = localProps.getProperty("subdl.apiKey")?.trim().orEmpty()
 // Optional: a TMDb API key (https://www.themoviedb.org/settings/api), the source Jellyfin uses, adds posters and details to Library.
 val tmdbApiKey = localProps.getProperty("tmdb.apiKey")?.trim().orEmpty()
+// Optional: a real release key (keytool -genkeypair, kept outside git). Set release.storeFile, release.storePassword,
+// release.keyAlias and release.keyPassword; without release.storeFile, release builds keep the debug key.
+val releaseStoreFile = localProps.getProperty("release.storeFile")?.trim()?.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
+fun releaseProp(key: String): String =
+    localProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: error("Missing $key in local.properties (release.storeFile is set)")
 
 // XOR-masks a secret so it ships as base64 noise in BuildConfig, not a readable string in the APK. Reversed by
 // app/src/main/java/app/tgplayer/Secrets.kt, which MUST keep the same bytes below and Base64.NO_WRAP.
@@ -73,11 +78,21 @@ android {
         disable += "InvalidFragmentVersionForActivityResult"
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) create("release") {
+            storeFile = releaseStoreFile
+            storePassword = releaseProp("release.storePassword")
+            keyAlias = releaseProp("release.keyAlias")
+            keyPassword = releaseProp("release.keyPassword")
+        }
+    }
+
     buildTypes {
-        // tails: release is signed with the debug key (the owner's choice), so it installs over the debug builds already
-        // on phones and keeps their data. Before any Play Store upload, switch to a real release key (one reinstall).
+        // tails: with no release key in local.properties, release is signed with the public debug key (the owner's
+        // choice, so it installs over debug builds and keeps their data). Anyone holding that key can sign an update
+        // that reads the app's data, Telegram login included, so set a real key before sharing builds (one reinstall).
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // R8: shrink + obfuscate app code (also scrambles Secrets as its doc intends). Keep rules for
             // TDLib's JNI and the SSH/SMB reflection live in proguard-rules.pro. Test a release build on a
             // device (Telegram playback, SFTP, SMB) before shipping: there are no tests to catch JNI breakage.
