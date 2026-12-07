@@ -345,8 +345,10 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                     }
                     RoundIcon(Icons.Rounded.Forward10, "Forward 10 seconds") { player.seekTo(player.currentPosition + 10_000); touch() }
                     if (player.hasNextMediaItem()) RoundIcon(Icons.Rounded.SkipNext, "Next") { player.seekToNextMediaItem(); touch() }
-                    else host.chapters.firstOrNull { it.startMs > position + 1_000 }?.let { next ->
-                        RoundIcon(Icons.Rounded.SkipNext, "Next chapter") { player.seekTo(next.startMs); touch() }
+                    else Live {
+                        host.chapters.firstOrNull { it.startMs > position + 1_000 }?.let { next ->
+                            RoundIcon(Icons.Rounded.SkipNext, "Next chapter") { player.seekTo(next.startMs); touch() }
+                        }
                     }
                 }
 
@@ -356,12 +358,14 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                         .safeDrawingPadding().padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview, host.chapters, host.seekThumbs) { player.seekTo(it); touch() }
+                    Live { SeekBar(position, duration, buffered, host.downloadedFraction, seekPreview, host.chapters, host.seekThumbs) { player.seekTo(it); touch() } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${formatDuration((position / 1000).toInt())} / ${formatDuration((duration / 1000).toInt())}",
-                            style = MaterialTheme.typography.labelLarge, color = Color.White,
-                        )
+                        Live {
+                            Text(
+                                "${formatDuration((position / 1000).toInt())} / ${formatDuration((duration / 1000).toInt())}",
+                                style = MaterialTheme.typography.labelLarge, color = Color.White,
+                            )
+                        }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { locked = true; feedback = "Locked" }) { Icon(Icons.Rounded.LockOpen, "Lock controls", tint = Color.White) }
                         if (!audioOnly) {
@@ -384,14 +388,17 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
         }
 
         // Jellyfin intro/recap: a Skip button while it plays, with or without the controls (like streaming apps).
-        if (!locked) host.skippable.firstOrNull { (_, range) -> position >= range.first && position < range.last - 1_000 }?.let { (kind, range) ->
-            Text(
-                if (kind == "Recap") "Skip recap" else "Skip intro",
-                Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 16.dp, bottom = 110.dp)
-                    .clip(RoundedCornerShape(50)).background(Color.White).clickable { player.seekTo(range.last); touch() }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                color = Color.Black, style = MaterialTheme.typography.labelLarge,
-            )
+        if (!locked) Box(Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 16.dp, bottom = 110.dp)) {
+            Live {
+                host.skippable.firstOrNull { (_, range) -> position >= range.first && position < range.last - 1_000 }?.let { (kind, range) ->
+                    Text(
+                        if (kind == "Recap") "Skip recap" else "Skip intro",
+                        Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable { player.seekTo(range.last); touch() }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        color = Color.Black, style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
         }
 
         // Brightness, volume, seek, zoom…: drawn last so nothing covers it. With the controls up it sits
@@ -496,6 +503,13 @@ internal fun SeekBar(position: Long, duration: Long, buffered: Long, downloaded:
         )
     }
 }
+
+/**
+ * Runs [content] in its own recompose scope. The position ticks every 250 ms; wrapping what reads it here redraws
+ * just that (seek bar, times), not the whole screen around it (OPT-6). Emits no layout of its own.
+ */
+@Composable
+internal fun Live(content: @Composable () -> Unit) = content()
 
 /** The chapter playing at [positionMs]: the last one starting at or before it. */
 internal fun chapterAt(chapters: List<Chapter>, positionMs: Long): Chapter? = chapters.lastOrNull { it.startMs <= positionMs }

@@ -192,7 +192,7 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
                     Spacer(Modifier.weight(1f))
                     TitleTexts(title, artist, album, showAlbum = true)
                     Spacer(Modifier.height(14.dp))
-                    SeekArea(position, duration, buffered, host) { player.seekTo(it) }
+                    Live { SeekArea(position, duration, buffered, host) { player.seekTo(it) } } // only the bar redraws per tick
                     Transport(player, playing, buffering, shuffle = player.shuffleModeEnabled, repeat = player.repeatMode, setFeedback = setFeedback)
                     ToolsRow(timers, player.playbackParameters.speed) { sheet = it }
                 }
@@ -203,7 +203,7 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
                     Spacer(Modifier.weight(1f))
                     TitleTexts(title, artist, album, showAlbum = !compact)
                     Spacer(Modifier.height(14.dp))
-                    SeekArea(position, duration, buffered, host) { player.seekTo(it) }
+                    Live { SeekArea(position, duration, buffered, host) { player.seekTo(it) } } // only the bar redraws per tick
                     Transport(player, playing, buffering, shuffle = player.shuffleModeEnabled, repeat = player.repeatMode, setFeedback = setFeedback)
                     if (!compact) ToolsRow(timers, player.playbackParameters.speed) { sheet = it }
                 }
