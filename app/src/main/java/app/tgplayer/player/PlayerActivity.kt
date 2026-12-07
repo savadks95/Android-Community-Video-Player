@@ -136,6 +136,9 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     /** A seek during a transcode waits for the drag to settle, so it starts one new encode, not dozens. */
     private var transcodeSeek: Job? = null
     private var transcodeSeekTo: Long? = null
+    /** The Jellyfin item this device last told the server it's playing, and where it was at the last tick. */
+    private var jellyfinPlay: JellyfinPlay? = null
+    private var jellyfinPositionMs = 0L
     private var skipRangesFor: String? = null
     private var subtitleDelayState by mutableStateOf(0L)
     /** The current item's subtitle files before any timing shift, so shifts don't add up. */
@@ -197,6 +200,8 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             while (isActive) {
                 delay(1_000)
                 downloadedState = downloaded()
+                trackJellyfinPosition()
+                if (tick % 10 == 0) reportJellyfin(Jellyfin.PlayEvent.PROGRESS)
                 if (++tick % 15 == 0 && player?.isPlaying == true) saveProgress() // crash/kill-safe checkpoint
             }
         }
@@ -231,11 +236,15 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playingState = isPlaying
+            reportJellyfin(Jellyfin.PlayEvent.PROGRESS) // paused / playing shows on the server at once
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             // Played to the end: record it as finished (position = duration) so it drops out of Continue watching.
-            if (playbackState == Player.STATE_ENDED) saveProgress()
+            if (playbackState == Player.STATE_ENDED) {
+                saveProgress()
+                reportJellyfin(Jellyfin.PlayEvent.STOPPED)
+            }
         }
     }
 
@@ -399,6 +408,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     private fun syncFromPlayer(p: Player) {
         p.currentMediaItem?.mediaId?.let(::loadSkipRanges)
+        p.currentMediaItem?.mediaId?.let(::trackJellyfinItem)
         // The item's own metadata is set locally and available at once; the session's arrives later.
         val meta = p.currentMediaItem?.mediaMetadata?.takeIf { it.title != null } ?: p.mediaMetadata
         currentTitle = meta.title?.toString().orEmpty()
@@ -642,6 +652,46 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     override val skippable get() = skipRanges
     override val chapters get() = chapterMarks
 
+    // ─── Jellyfin playback reports ───────────────────────────────────────────
+
+    private data class JellyfinPlay(val mediaId: String, val itemId: String, val session: String)
+
+    /** A new current item: the previous Jellyfin one has stopped, and this one, if from Jellyfin, has started. */
+    private fun trackJellyfinItem(mediaId: String) {
+        if (jellyfinPlay?.mediaId == mediaId) return
+        reportJellyfin(Jellyfin.PlayEvent.STOPPED) // the one before, at its last known spot
+        val id = Jellyfin.itemId(mediaId) ?: return
+        jellyfinPlay = JellyfinPlay(mediaId, id, UUID.randomUUID().toString())
+        jellyfinPositionMs = 0
+        reportJellyfin(Jellyfin.PlayEvent.STARTED)
+    }
+
+    /** Remembers where the reported item is, for the STOPPED sent after the player has already moved on. */
+    private fun trackJellyfinPosition() {
+        val r = jellyfinPlay ?: return
+        val p = player ?: return
+        if (p.currentMediaItem?.mediaId == r.mediaId) jellyfinPositionMs = TranscodeAwarePlayer(p).currentPosition
+    }
+
+    /**
+     * Sends [event] for the reported Jellyfin item, off the main thread. Uses the live position (the film's own time,
+     * also during a transcode) while that item still plays, else where it was last seen.
+     * tails: tied to this screen — music or background video that outlives it sends no more reports.
+     */
+    private fun reportJellyfin(event: Jellyfin.PlayEvent) {
+        val r = jellyfinPlay ?: return
+        val live = player?.let { TranscodeAwarePlayer(it) }?.takeIf { it.currentMediaItem?.mediaId == r.mediaId }
+        val position = when {
+            live == null -> jellyfinPositionMs
+            live.playbackState == Player.STATE_ENDED -> live.duration
+            else -> live.currentPosition
+        }
+        val paused = live?.isPlaying != true
+        val transcoding = transcode?.mediaId == r.mediaId
+        if (event == Jellyfin.PlayEvent.STOPPED) jellyfinPlay = null else if (live != null) jellyfinPositionMs = position
+        CoroutineScope(Dispatchers.IO).launch { Jellyfin.report(event, r.itemId, position, paused, r.session, transcoding) }
+    }
+
     // ─── Jellyfin transcode fallback ─────────────────────────────────────────
 
     /** A Jellyfin file playing as a server transcode that began at [startMs] of the film. */
@@ -683,7 +733,9 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     private fun startTranscode(p: Player, mediaId: String, itemId: String, copyVideo: Boolean, copyAudio: Boolean) {
         val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: itemRunTimeMs
-        val t = Transcode(mediaId, itemId, copyVideo, copyAudio, p.currentPosition.coerceAtLeast(0), duration, UUID.randomUUID().toString())
+        val t = Transcode(mediaId, itemId, copyVideo, copyAudio, p.currentPosition.coerceAtLeast(0), duration,
+            // The play session the server knows this item by, so stopping it also ends the encode.
+            jellyfinPlay?.takeIf { it.mediaId == mediaId }?.session ?: UUID.randomUUID().toString())
         playTranscode(p, t)
     }
 
@@ -840,10 +892,10 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         val ref = telegramRef
         val uri = p.currentMediaItem?.mediaId ?: return
         val title = currentTitle
+        reportJellyfin(Jellyfin.PlayEvent.PROGRESS) // keeps the server's resume point in step
         // Not lifecycleScope: the write must finish even while the screen is going away.
         CoroutineScope(Dispatchers.IO).launch {
             if (ref != null) Store.saveProgress(ref, position, duration) else Store.saveHistory(uri, title, position, duration)
-            Jellyfin.itemId(uri)?.let { Jellyfin.reportStopped(it, position) } // keep the server's resume point in step
         }
     }
 
@@ -878,6 +930,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     override fun onDestroy() {
         if (isFinishing && !audioOnly && !Settings.backgroundVideo && !casting) {
+            reportJellyfin(Jellyfin.PlayEvent.STOPPED)
             player?.stop() // a closed video shouldn't linger in the notification
             player?.clearMediaItems()
         }

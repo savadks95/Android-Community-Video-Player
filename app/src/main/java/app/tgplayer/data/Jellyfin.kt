@@ -252,11 +252,23 @@ object Jellyfin {
         )
     }
 
-    /** Tells the server where playback stopped; past 90% it marks the item played. */
-    suspend fun reportStopped(itemId: String, positionMs: Long) = withContext(Dispatchers.IO) {
-        val s = server ?: return@withContext
-        runCatching { request(s.url, "/PlayingItems/$itemId?positionTicks=${positionMs * 10_000}", s.token, "DELETE") }
-    }
+    /** The playback reports the server takes (PlaystateController's Sessions/Playing routes). */
+    enum class PlayEvent(val path: String) { STARTED("/Sessions/Playing"), PROGRESS("/Sessions/Playing/Progress"), STOPPED("/Sessions/Playing/Stopped") }
+
+    /**
+     * Tells the server what this device is playing, as the official clients do: it shows on the dashboard, progress
+     * keeps the server's resume point in step, and STOPPED past 90% marks the item played (and ends a transcode of
+     * that [playSessionId]). Best effort: playback never waits on it or fails because of it.
+     */
+    suspend fun report(event: PlayEvent, itemId: String, positionMs: Long, paused: Boolean, playSessionId: String, transcoding: Boolean) =
+        withContext(Dispatchers.IO) {
+            val s = server ?: return@withContext
+            val body = JSONObject()
+                .put("ItemId", itemId).put("MediaSourceId", itemId).put("PlaySessionId", playSessionId)
+                .put("PositionTicks", positionMs.coerceAtLeast(0) * 10_000).put("IsPaused", paused).put("CanSeek", true)
+                .put("PlayMethod", if (transcoding) "Transcode" else "DirectPlay")
+            runCatching { request(s.url, event.path, s.token, "POST", body.toString()) }
+        }
 
     private suspend fun items(path: String, params: Map<String, String>): List<JellyfinItem> = withContext(Dispatchers.IO) {
         val s = server ?: throw IOException("Not signed in to Jellyfin")
