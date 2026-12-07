@@ -31,6 +31,7 @@ Version catalog: `gradle/libs.versions.toml`. Build: `app/build.gradle.kts`.
 - **BouncyCastle** — pinned to 1.86 for all modules via `resolutionStrategy`
   (smbj and sshj pull different releases; classes moved between jars in 1.85).
 - **junit** 4.13.2 — test only.
+- **org.json** 20260814 — test only: android.jar ships only stubs of `org.json`, and `JellyfinTest` parses saved server replies.
 
 ## Native (`app/src/main/jniLibs/`)
 

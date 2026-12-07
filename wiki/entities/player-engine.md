@@ -1,7 +1,7 @@
 ---
 tags: [entity, player, media3]
 sources: [app/src/main/java/app/tgplayer/player]
-updated: 2026-11-27
+updated: 2026-12-07
 ---
 
 # Player engine (`app.tgplayer.player`)
@@ -44,6 +44,31 @@ is a remote via `MediaController`. See [[architecture]].
   all. User-triggered only (free API credits); picks cached 30 days and re-attached
   on replay with no network (`PlayerActivity.reattachCachedSubtitle`). UI in
   `OnlineSubtitleSection` (PlayerControls).
+
+## Jellyfin playback (2026-12-07)
+
+All in `PlayerActivity`, fed by one `Jellyfin.playback(itemId)` call per item (cached) — see
+[[data-integrations]].
+
+- **Chapters** — `PlayerHost.chapters: List<Chapter>`: notches on `SeekBar`, the chapter name in the
+  scrub label, a Chapters list in the options sheet, and the skip buttons step chapters when there's
+  no playlist.
+- **Trickplay** — `SeekThumbs` keeps each sheet as JPEG bytes and decodes one tile with
+  `BitmapRegionDecoder` (a full sheet would be ~23 MB); shown above the bar while dragging.
+- **Server subtitle files** — external text `MediaStreams` become `SubtitleConfiguration`s: the first
+  item before it plays, the rest of the queue in the background (`serverSubtitles`).
+- **Transcode fallback** — `onTracksChanged` → `transcodeIfUndecodable`: when no audio or no video
+  track passes `isTrackSupported` (DTS/TrueHD aren't in the bundled FFmpeg), or a decoder fails, the
+  item's URI is swapped for `Jellyfin.transcodeUrl` (progressive MKV; the 12.4 server has no HLS).
+  It can't seek, so `TranscodeAwarePlayer` (a `ForwardingPlayer` given to the controls and to
+  `saveProgress`) adds the start offset and turns seeks into a new transcode after a 400 ms debounce.
+  Transcode URLs skip `StreamCache` read-ahead (no byte ranges). Notification/lock screen show the
+  transcode's own clock (`tails:`).
+- **Reports** — `trackJellyfinItem` / `reportJellyfin`: STARTED on a new item, PROGRESS every 10 s, on
+  pause/play and per checkpoint, STOPPED on moving on, at the end, on closing; one play session id per
+  item, shared with its transcode. Tied to the screen: background play after it closes isn't reported.
+- **Recomposition** — `Live { }` (PlayerControls.kt) puts position readers in their own scope, so the
+  250 ms tick redraws only the bar and times (OPT-6, part).
 
 ## Hotspots (see [[synthesis/optimization-targets]])
 

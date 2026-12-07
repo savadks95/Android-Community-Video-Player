@@ -1,7 +1,7 @@
 ---
 tags: [entity, data, integrations, tdlib]
 sources: [app/src/main/java/app/tgplayer/data, app/src/main/java/app/tgplayer/local, app/src/main/java/app/tgplayer/Telegram.kt, app/src/main/java/org/drinkless/tdlib/Client.java]
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # Data & integrations (`app.tgplayer.data` + `.local` + TDLib)
@@ -34,6 +34,14 @@ updated: 2026-12-02
   callback→coroutine via `suspendCancellableCoroutine`; `TdlibDataSource` uses a
   blocking `runBlocking { send }` on its Media3 thread. DB unencrypted in
   `noBackupFilesDir/tdlib` (`tails:` noted).
+- **Jellyfin playback API (2026-12-07)** — checked against the server's own `/api-docs/openapi.json`
+  (12.4). `playback(id)` = `GET /Items/{id}` (returns all fields; no `fields` param) parsed by the pure
+  `parsePlayback` into runtime, `Chapter`s, external text `JellyfinSubtitle`s and the smallest
+  `Trickplay` set (tested in `JellyfinTest`). `subtitleUrl` → `/Videos/{id}/{id}/Subtitles/{i}/Stream.{fmt}`
+  (anonymous); `trickplaySheet` → `/Videos/{id}/Trickplay/{w}/{n}.jpg` via the auth header;
+  `transcodeUrl` → `/Videos/{id}/stream.mkv?static=false&videoCodec=copy|h264&audioCodec=copy|aac&startTimeTicks=…`;
+  `report(PlayEvent)` → `POST /Sessions/Playing[/Progress|/Stopped]`. The old `DELETE /PlayingItems` is
+  gone from 12.4 (it failed silently before). mediaSourceId is assumed equal to the item id.
 - **Jellyfin / TMDb** — raw `HttpURLConnection` + `org.json`. TMDb has a 14-day
   SHA-1 disk cache (`cacheDir`), serves cache offline. TMDb funcs are **plain
   blocking** (callers must dispatch).

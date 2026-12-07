@@ -56,7 +56,13 @@ the 2026-11-27 audit and the SSRF-via-redirect fix in `StreamCache.open()` (f0fe
 - **Release signed with the debug key** (`app/build.gradle.kts` release `signingConfig`). Anyone
   with that keystore (password `android`) can sign an update that installs over users' copies and reads
   the app's data, including the Telegram login. Needs a real release key — owner's decision; users
-  reinstall once.
+  reinstall once. Since 2026-12-07 the build takes one from `local.properties` (`release.storeFile`,
+  `release.storePassword`, `release.keyAlias`, `release.keyPassword`); with none set it still falls back
+  to the debug key, so this stays open until the owner creates the key.
+- **Jellyfin token in URLs** — the direct-play and transcode stream URLs carry `api_key` (the player's
+  HTTP stack can't add the auth header). They live only in the player's `localConfiguration`, never in
+  history (`mediaId` is `jellyfin://item/<id>`). Trickplay sheets and API calls use the header; the
+  subtitle stream route needs no token, so its URL has none.
 - **Accepted:** TDLib database unencrypted (app sandbox protects it unless rooted;
   `databaseEncryptionKey` tails note in `Telegram.kt`); `usesCleartextTraffic` on for home media
   servers; FTP is plain by protocol (FTPS offered).

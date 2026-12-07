@@ -41,7 +41,7 @@ add a SHA-1 disk cache; negative-result `HashSet`s avoid retrying misses.
 ## State
 
 Global singletons + `Store.version: StateFlow<Int>` (bumped per write) drive
-re-query via `produceState(..., version)`. Theme = `object Cinema`, dark-only.
+re-query via `produceState(..., version)`. Theme: two dark palettes the user picks, `AppTheme.CINEMA` and `AppTheme.SEATS` ("Box office"), stored as `Settings.theme` (Theme.kt:103-117).
 
 ## Hotspots (see [[synthesis/optimization-targets]])
 

@@ -45,7 +45,7 @@ dispatch; a `telegram` flag gates a full-screen `TelegramSection` →
 state-swapping + `BackHandler`, not a nav graph. Screens are one-file-per-tab.
 Image loading is four hand-rolled `@Composable` loaders (`TdImage`, `NetThumb`,
 `WebImage`, `LocalThumb`), each with an in-memory `LruCache` + (some) SHA-1 disk
-cache. Theme is dark-only "Cinema".
+cache. Theme: two dark palettes, "Cinema" and "Box office" (`AppTheme`, Theme.kt:103-105).
 
 ## Data & integrations ([[data-integrations]])
 

@@ -3,6 +3,28 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-07] correction | theme
+Claimed (architecture.md, entities/ui-compose.md): the theme is dark-only "Cinema". Actually: two dark
+palettes the user picks, `AppTheme.CINEMA` and `AppTheme.SEATS` ("Box office"), saved in `Settings.theme`
+(the 2026-12 entry below that added it didn't update those pages). Evidence: Theme.kt:103-117.
+
+## [2026-12-07] feature | Jellyfin playback batch + release signing + OPT-6 part
+Commits 3247adb..a3ca04e on `CodeOptimization`. Every endpoint was checked against the user's server's
+own OpenAPI spec (`/api-docs/openapi.json`, Jellyfin 12.4, no login needed), which showed: no HLS
+routes, and no `/PlayingItems` (so the old stop report had been failing silently).
+- **Transcode fallback** — undecodable audio (DTS/TrueHD) or video → server progressive transcode;
+  `TranscodeAwarePlayer` offsets positions and debounces seeks into new transcodes; kept out of read-ahead.
+- **Server subtitle files**, **trickplay seek pictures** (`SeekThumbs`, tile decode only), **chapter
+  names / list / chapter skip**, all from one cached `GET /Items/{id}` (`parsePlayback`, tested).
+- **Reports** via `/Sessions/Playing` start/progress/stopped, one play session per item.
+- **OPT-6 (part)** — position readers in `Live { }` scopes; `version++` and queue keys still deferred.
+- **Release signing** — optional `release.*` keys in local.properties; debug-key fallback unchanged.
+- Test-only dependency `org.json:json` for JVM tests. See [[entities/player-engine]],
+  [[entities/data-integrations]], [[security]], [[synthesis/optimization-targets]].
+Not verified against a live server or on a device: no login was used (the password is the owner's),
+and the transcode `copy` codec values and mediaSourceId = item id are standard Jellyfin behaviour,
+unchecked here.
+
 ## [2026-12-07] feature | Chapter tick marks on the video seek bar (Jellyfin)
 The official Jellyfin client shows chapter marks on the scrubber; ours didn't. Added them,
 reusing the exact `skippable` (intro/recap) pattern since chapters are the same shape of

@@ -71,7 +71,10 @@ Unstable data + poll-driven object churn + main-thread decode compound on scroll
 - Fix: bulk `asShortBuffer()`/array processing. Rung: rewrite one loop.
 - Verify: existing `EqualizerProcessorTest.kt` must still pass (extend it).
 
-### OPT-6 · Player screens recompose whole tree · MED · MED
+### OPT-6 · Player screens recompose whole tree · MED · MED · status partly done (2026-12-07)
+- **Done:** the 250 ms position tick no longer recomposes the whole overlay / music screen: readers of
+  position/duration/buffered sit in their own scope via `Live { }` (PlayerControls.kt). Still deferred:
+  the `version++` rewrite and keying `QueueSheet` (duplicate songs make the key unsafe).
 - `version++` on every `Player.onEvents` + 250 ms polls + non-snapshot player
   reads in composition (MusicPlayerScreen.kt:110-147, PlayerControls.kt:146-158);
   unkeyed `QueueSheet` reads player per item (MusicPlayerScreen.kt:285-286).
