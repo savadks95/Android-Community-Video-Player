@@ -61,6 +61,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -159,6 +160,10 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     /** Media ids already looked up on OpenSubtitles while this screen is open. */
     private val subtitleLookups = mutableSetOf<String>()
+    /** A subtitle the viewer just loaded/found: select it (not just make it eligible) once the player re-reads tracks. */
+    private var pendingSubtitleSelect = false
+    /** The mediaId playing now, to tell a real video change from rebuilding the same item to load/retime a subtitle. */
+    private var currentMediaId: String? = null
     private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::addSubtitle) }
 
     private enum class Rotation(val label: String) { AUTO("Auto rotate"), LANDSCAPE("Landscape"), PORTRAIT("Portrait"), SENSOR("Follow phone") }
@@ -220,7 +225,12 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
         override fun onMediaItemTransition(mediaItem: ExoItem?, reason: Int) {
             error = null
-            subtitleDelayState = 0
+            // Only a real change of video clears the subtitle shift; rebuilding the same item (to load or re-time a
+            // sub) keeps the same mediaId and must keep it.
+            if (mediaItem?.mediaId != currentMediaId) {
+                subtitleDelayState = 0
+                currentMediaId = mediaItem?.mediaId
+            }
             player?.let(::syncFromPlayer)
             applyFrameRate()
         }
@@ -229,6 +239,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             if (tracks.isEmpty) return
             audioOnly = !tracks.containsType(C.TRACK_TYPE_VIDEO)
             transcodeIfUndecodable(tracks)
+            if (pendingSubtitleSelect) selectLoadedSubtitle(tracks)
             reattachCachedSubtitle(tracks)
         }
 
@@ -801,10 +812,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         lifecycleScope.launch {
             val shifted = withContext(Dispatchers.IO) { originals.map { c -> if (ms == 0L) c else runCatching { shiftedCopy(c, ms) }.getOrDefault(c) } }
             if (p.currentMediaItem?.mediaId != current.mediaId) return@launch
-            val index = p.currentMediaItemIndex
-            val position = p.currentPosition
-            p.replaceMediaItem(index, current.buildUpon().setSubtitleConfigurations(shifted).build())
-            p.seekTo(index, position)
+            rebuildWithSubtitles(shifted)
         }
         return true
     }
@@ -856,10 +864,39 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
         val subs = current.localConfiguration?.subtitleConfigurations.orEmpty() + sub
         unshiftedSubs[current.mediaId] = unshiftedSubs[current.mediaId].orEmpty() + sub
+        rebuildWithSubtitles(subs)
+    }
+
+    /**
+     * Apply [subs] to the current item. replaceMediaItem keeps the existing media source when only the
+     * subtitleConfigurations change (canUpdateMediaItem ignores them), so a sideloaded sub never loads or re-times.
+     * Add a rebuilt copy right after the current item, move playback onto it at the same spot, then drop the
+     * original: that forces the source to rebuild with the subs, without flashing other playlist items.
+     */
+    private fun rebuildWithSubtitles(subs: List<ExoItem.SubtitleConfiguration>) {
+        val p = player ?: return
+        val current = p.currentMediaItem ?: return
         val index = p.currentMediaItemIndex
         val position = p.currentPosition
-        p.replaceMediaItem(index, current.buildUpon().setSubtitleConfigurations(subs).build())
-        p.seekTo(index, position)
+        p.addMediaItem(index + 1, current.buildUpon().setSubtitleConfigurations(subs).build())
+        p.seekTo(index + 1, position)
+        p.removeMediaItem(index)
+        pendingSubtitleSelect = true // select the (re)loaded sub once the player re-reads tracks
+    }
+
+    /**
+     * Show the subtitle the viewer just loaded or found online. The sideloaded track is flagged default, but a
+     * saved "Off" state (disabled text) or a preferred-language selection can leave it merely eligible, not
+     * selected — so it never appears. Clear any Off state and select the newly added (last) text track outright.
+     */
+    private fun selectLoadedSubtitle(tracks: Tracks) {
+        val p = player ?: return
+        val group = tracks.groups.lastOrNull { it.type == C.TRACK_TYPE_TEXT } ?: return
+        pendingSubtitleSelect = false
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+            .build()
     }
 
     private fun subtitleMime(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
