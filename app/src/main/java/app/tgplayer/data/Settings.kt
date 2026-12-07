@@ -34,6 +34,8 @@ object Settings {
     var hideChatAudio by bool("hide_chat_audio", true)
     /** Use FFmpeg before the phone's own audio decoders (applies the next time playback starts fresh). */
     var preferFfmpeg by bool("prefer_ffmpeg", false)
+    /** Seasonal effects on the main screens, once unlocked with a code ([Unlocks]); redeeming switches it on. */
+    var seasonalEffects by bool("seasonal_effects", true)
     /** Shorten silent stretches in the audio (ExoPlayer silence-skipping). */
     var skipSilence by bool("skip_silence", false)
     /** Even out loud and quiet parts (dynamic-range compression) so quiet dialogue stays audible. */

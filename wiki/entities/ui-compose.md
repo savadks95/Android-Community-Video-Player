@@ -43,6 +43,13 @@ add a SHA-1 disk cache; negative-result `HashSet`s avoid retrying misses.
 Global singletons + `Store.version: StateFlow<Int>` (bumped per write) drive
 re-query via `produceState(..., version)`. Theme: two dark palettes the user picks, `AppTheme.CINEMA` and `AppTheme.SEATS` ("Box office"), stored as `Settings.theme` (Theme.kt:103-117).
 
+## Seasonal effects (hidden extra)
+
+`SeasonalBox` (Seasons.kt) is the root Box of `AppShell` and `TelegramSection`. Once a code unlocks it
+(`data/Unlocks.kt`, More → Redeem code) and the switch is on, it draws season particles that settle on
+`Modifier.ledge()` top edges (cards, nav pill) and react to taps and scrolls. When it's off it's a plain Box and
+`ledge()` does nothing. New card types should add `.ledge()` to their artwork box.
+
 ## Hotspots (see [[synthesis/optimization-targets]])
 
 Dominant compounding issue on the Telegram grid: `MediaItem`/`ChatItem` are

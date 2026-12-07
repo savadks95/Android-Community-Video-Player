@@ -300,7 +300,7 @@ private fun VideoTile(
 ) {
     Column(Modifier.pressRing(onClick, onLongClick).padding(1.dp)) {
         Box(Modifier.focusRing(framed)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(Cinema.PanelHigh)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(Cinema.PanelHigh).ledge()) {
                 WebImage(Tmdb.image(poster, "w342"), Modifier.fillMaxSize()) {
                     LocalThumb(item.path, item.kind, Modifier.fillMaxSize()) { GradientPlaceholder(item.title, item.kind) }
                 }

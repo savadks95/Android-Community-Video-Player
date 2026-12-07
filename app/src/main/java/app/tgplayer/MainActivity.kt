@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import app.tgplayer.data.MediaLibrary
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Store
+import app.tgplayer.data.Unlocks
 import app.tgplayer.ui.AppEvents
 import app.tgplayer.ui.AppShell
 import app.tgplayer.ui.Cinema
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         Store.init(this)
         Settings.init(this)
         Cinema.loadSaved()
+        Unlocks.init(this)
         MediaLibrary.init(this)
         MediaLibrary.load() // rescans in the background when the last scan is over an hour old
         // Telegram (TDLib) starts only when the user opens Telegram from Browse.

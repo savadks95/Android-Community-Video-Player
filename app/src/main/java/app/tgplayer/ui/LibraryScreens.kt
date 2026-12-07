@@ -266,7 +266,7 @@ internal fun PosterCard(
     onClick: () -> Unit,
 ) {
     Column(Modifier.width(118.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(Cinema.PanelHigh)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(Cinema.PanelHigh).ledge()) {
             WebImage(posterUrl ?: Tmdb.image(poster, "w342"), Modifier.fillMaxSize()) { FileThumb(fileUri, title) }
             ProgressBar(progress, Modifier.align(Alignment.BottomStart))
             if (badge != null) {

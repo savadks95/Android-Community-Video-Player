@@ -16,16 +16,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tgplayer.BuildConfig
@@ -46,6 +53,8 @@ import app.tgplayer.data.Library
 import app.tgplayer.data.Settings
 import app.tgplayer.data.Storage
 import app.tgplayer.data.Store
+import app.tgplayer.data.Unlock
+import app.tgplayer.data.Unlocks
 import app.tgplayer.player.StreamCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,6 +89,8 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         ContinueWatchingScreen(onBack = { showHistory = false }, modifier)
         return
     }
+    var showRedeem by rememberSaveable { mutableStateOf(false) }
+    val unlocked by Unlocks.unlocked.collectAsState()
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
         item { BrandHeader("More", "Settings and storage") }
@@ -189,7 +200,62 @@ fun MoreScreen(modifier: Modifier = Modifier) {
                 showLicences = true
             }
         }
+
+        // Extras redeemed with a code, each with its own switch; the Redeem code row stays last.
+        if (unlocked.isNotEmpty()) item { Group("Unlocked") }
+        items(Unlock.entries.filter { it in unlocked }, key = { it.name }) { u ->
+            when (u) { Unlock.SEASONS -> Toggle(u.title, u.note, Unlocks::seasonsOn) }
+        }
+        item { ActionRow("Redeem code", "Got a code? Enter it to unlock an extra") { showRedeem = true } }
     }
+    if (showRedeem) RedeemDialog(onDismiss = { showRedeem = false })
+}
+
+/** Takes a code (trimmed, any case); a match is saved encrypted and switched on ([Unlocks]). */
+@Composable
+private fun RedeemDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    fun submit() {
+        if (checking || code.isBlank()) return
+        checking = true
+        scope.launch {
+            val u = Unlocks.match(code)
+            if (u == null) {
+                checking = false
+                error = "That code isn't valid"
+                return@launch
+            }
+            val saved = runCatching { Unlocks.redeem(u) }
+            checking = false
+            saved.onSuccess { fresh ->
+                Toast.makeText(context, if (fresh) "${u.title} unlocked" else "${u.title} is already unlocked", Toast.LENGTH_SHORT).show()
+                onDismiss()
+            }.onFailure { error = "Couldn't save it on this phone. Try again." }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Redeem code") },
+        text = {
+            OutlinedTextField(
+                code, { code = it.take(64); error = null },
+                singleLine = true,
+                placeholder = { Text("Code") },
+                isError = error != null,
+                supportingText = error?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Cinema.AccentText, unfocusedBorderColor = Cinema.Line, cursorColor = Cinema.AccentText),
+            )
+        },
+        confirmButton = { TextButton(enabled = !checking && code.isNotBlank(), onClick = ::submit) { Text("Redeem") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        containerColor = Cinema.PanelHigh,
+    )
 }
 
 /** The bundled third-party notices, one Text per paragraph so the ~300 KB file scrolls lazily. */

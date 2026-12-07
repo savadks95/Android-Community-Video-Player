@@ -1,0 +1,22 @@
+package app.tgplayer.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class UnlocksTest {
+    @Test
+    fun unlockFor_matchesTheCodeTrimmedInAnyCase() {
+        assertEquals(Unlock.SEASONS, unlockFor("unlockseasons"))
+        assertEquals(Unlock.SEASONS, unlockFor("  UnlockSeasons \n"))
+    }
+
+    @Test
+    fun unlockFor_rejectsAnythingElse() {
+        assertNull(unlockFor(""))
+        assertNull(unlockFor("   "))
+        assertNull(unlockFor("unlockseason"))
+        assertNull(unlockFor("unlock seasons"))
+        assertNull(unlockFor("x".repeat(65)))
+    }
+}

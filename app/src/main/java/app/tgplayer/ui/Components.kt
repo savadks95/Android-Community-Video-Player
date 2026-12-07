@@ -86,7 +86,8 @@ fun MediaCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(MaterialTheme.shapes.medium)
-                .background(Cinema.PanelHigh),
+                .background(Cinema.PanelHigh)
+                .ledge(),
         ) {
             TdImage(item.thumb, item.miniThumb, Modifier.fillMaxSize()) { GradientPlaceholder(item.title, item.kind) }
             Box(Modifier.fillMaxSize().background(Cinema.Scrim))

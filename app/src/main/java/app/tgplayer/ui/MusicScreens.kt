@@ -462,7 +462,7 @@ private fun MenuLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 @Composable
 private fun AlbumCard(album: AlbumGroup, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
-        SongArt(album.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
+        SongArt(album.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).ledge())
         Spacer(Modifier.height(6.dp))
         Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(album.artist, style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -98,7 +98,7 @@ fun AppShell() {
         return
     }
     BackHandler(tab != MainTab.VIDEO) { selected = MainTab.VIDEO }
-    Box(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    SeasonalBox(Modifier.fillMaxSize().background(Cinema.Stage)) {
         val content = Modifier.fillMaxSize().statusBarsPadding()
         when (tab) {
             MainTab.VIDEO -> VideoTab(content)
@@ -109,7 +109,7 @@ fun AppShell() {
         }
         PillNavBar(
             tabs, tab, { it.label }, { it.icon }, { selected = it },
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).ledge(),
         )
     }
 }
@@ -144,7 +144,7 @@ fun TelegramSection(onExit: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    SeasonalBox(Modifier.fillMaxSize().background(Cinema.Stage)) {
         if (!unlocked) {
             TelegramLockScreen(
                 onUnlocked = { TelegramLock.unlockedThisVisit = true; unlocked = true },

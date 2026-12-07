@@ -3,6 +3,25 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-07] feature | Redeem code + seasonal effects (hidden extra)
+
+More ends with a **Redeem code** row (dialog: trimmed, case-insensitive; unknown → "That code isn't valid").
+`unlockseasons` unlocks `Unlock.SEASONS`, which then gets its own switch under More → Unlocked
+(`Settings.seasonalEffects`, on after redeeming).
+- **Storage** (`data/Unlocks.kt`): redeemed extras live in `filesDir/unlocks.bin`, written with `AtomicFile`
+  and encrypted with `SecretBox`. The code is never in the APK: only a salted PBKDF2 hash (reuses
+  TelegramLock's `hash`, 20k iterations). `tails:` an Easter-egg ceiling: a decompiler can brute-force a short code.
+- **Effects** (`ui/Seasons.kt`): `SeasonalBox` replaces the root `Box` in `AppShell` and `TelegramSection`.
+  Month → season, northern hemisphere (Dec–Feb winter, Mar–May spring, Jun–Aug summer, Sep–Nov autumn): snow
+  plus a reindeer herd now and then (drawn *behind* the content, seen between cards), petals, fireflies, or
+  leaves (drawn in front). Bits settle on `Modifier.ledge()` top edges (MediaCard, VideoTile, PosterCard,
+  AlbumCard art, the nav pill), slide off on slow scrolls, fly off on flings, and drop when the card's top
+  scrolls out. Taps burst them and drags sweep them (a non-consuming `PointerEventPass.Initial` observer).
+  Bounded counts (70/24/16/18), a `withFrameNanos` loop under `repeatOnLifecycle(STARTED)` that redraws only
+  the Canvas, and off when the animator duration scale is 0. Not in PlayerActivity (separate activity).
+
+Tests: `UnlocksTest`, `SeasonsTest`.
+
 ## [2026-12-07] correction | theme
 Claimed (architecture.md, entities/ui-compose.md): the theme is dark-only "Cinema". Actually: two dark
 palettes the user picks, `AppTheme.CINEMA` and `AppTheme.SEATS` ("Box office"), saved in `Settings.theme`
