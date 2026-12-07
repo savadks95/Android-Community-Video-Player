@@ -6,6 +6,7 @@ activityCompose = "1.13.0"
 annotation = "1.11.0"
 media3 = "1.11.1"
 junit = "4.13.2"
+json = "20260814"
 smbj = "0.15.0"
 commonsNet = "3.13.0"
 sshj = "0.41.2"
@@ -29,6 +30,8 @@ commons-net = { group = "commons-net", name = "commons-net", version.ref = "comm
 # SFTP client for network drives
 sshj = { group = "com.hierynomus", name = "sshj", version.ref = "sshj" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+# org.json for JVM unit tests: android.jar only has stubs of it.
+json = { group = "org.json", name = "json", version.ref = "json" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
 [plugins]

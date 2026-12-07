@@ -146,4 +146,5 @@ dependencies {
     implementation(libs.commons.net)
     implementation(libs.sshj)
     testImplementation(libs.junit)
+    testImplementation(libs.json)
 }
