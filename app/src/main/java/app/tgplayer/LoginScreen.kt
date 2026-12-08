@@ -1,5 +1,7 @@
 package app.tgplayer
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,9 +15,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import app.tgplayer.data.Settings
 import app.tgplayer.ui.AccountSafetyNotice
 import app.tgplayer.ui.Cinema
 import app.tgplayer.ui.LogoMark
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -72,6 +78,11 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
     var error by remember { mutableStateOf<String?>(null) }
     var changingNumber by remember { mutableStateOf(false) }
     var safetyAck by rememberSaveable { mutableStateOf(false) }
+    // Second gate after the safety notice: offer the user their own Telegram API details before the phone login.
+    // Skipped once they've chosen (or already saved custom details). [showApiScreen] replaces the login steps.
+    var credsChosen by rememberSaveable { mutableStateOf(Settings.telegramApiId != 0) }
+    var showApiScreen by rememberSaveable { mutableStateOf(false) }
+    var apiRejected by remember { mutableStateOf(false) }
     LaunchedEffect(state?.javaClass) { error = null }
 
     fun submit(request: TdApi.Function<TdApi.Ok>) {
@@ -82,7 +93,11 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
                 Telegram.send(request)
                 changingNumber = false
             } catch (e: TdException) {
-                error = loginError(e)
+                val custom = Settings.telegramApiId != 0 && Settings.telegramApiHash.isNotBlank()
+                apiRejected = custom && (e.message == "API_ID_INVALID" || e.message == "API_ID_PUBLISHED_FLOOD")
+                error = if (apiRejected)
+                    "Telegram didn't accept these API details. Check your api_id and api_hash, or go back to the app's built-in ones."
+                else loginError(e)
             } finally {
                 busy = false
             }
@@ -109,7 +124,25 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(36.dp))
-        when {
+        if (showApiScreen) {
+            ApiDetailsStep(
+                busy = busy,
+                onContinue = { id, hash ->
+                    Settings.telegramApiId = id
+                    Settings.telegramApiHash = hash
+                    showApiScreen = false
+                    credsChosen = true
+                    error = null
+                    apiRejected = false
+                    scope.launch {
+                        busy = true
+                        Telegram.restart() // re-send SetTdlibParameters with the new api_id/api_hash
+                        busy = false
+                    }
+                },
+                onBack = { showApiScreen = false }, // reopens the recommend dialog so Defaults is still an option
+            )
+        } else when {
             state is TdApi.AuthorizationStateWaitPhoneNumber || (changingNumber && state is TdApi.AuthorizationStateWaitCode) ->
                 PhoneStep(busy) { submit(TdApi.SetAuthenticationPhoneNumber(it, null)) }
 
@@ -141,9 +174,150 @@ fun LoginScreen(state: TdApi.AuthorizationState?, modifier: Modifier = Modifier)
         error?.let {
             Spacer(Modifier.height(16.dp))
             Text(it, color = MaterialTheme.colorScheme.error)
+            if (apiRejected && !showApiScreen) {
+                TextButton(onClick = { showApiScreen = true; error = null; apiRejected = false }) { Text("Edit API details") }
+            }
         }
     }
-    if (!safetyAck) AccountSafetyNotice("Telegram", onContinue = { safetyAck = true })
+    when {
+        !safetyAck -> AccountSafetyNotice("Telegram", onContinue = { safetyAck = true })
+        !credsChosen && !showApiScreen -> RecommendOwnApiDialog(
+            onDefaults = {
+                val wasCustom = Settings.telegramApiId != 0
+                Settings.telegramApiId = 0
+                Settings.telegramApiHash = ""
+                credsChosen = true
+                if (wasCustom) scope.launch { busy = true; Telegram.restart(); busy = false }
+            },
+            onCustom = { showApiScreen = true },
+        )
+    }
+}
+
+/** Second login gate: recommend the user's own Telegram API details, with the shared defaults as the easy path. */
+@Composable
+private fun RecommendOwnApiDialog(onDefaults: () -> Unit, onCustom: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDefaults,
+        title = { Text("Use your own Telegram API?") },
+        text = {
+            Text(
+                "We've set up a secure, shared way to connect to Telegram, and it's ready to go. For the most " +
+                    "reliable sign-in we recommend using your own Telegram api_id and api_hash. They're saved only " +
+                    "on this device and never leave it.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onCustom) { Text("Use My Details") } },
+        dismissButton = { TextButton(onClick = onDefaults) { Text("Continue with Defaults") } },
+        containerColor = Cinema.PanelHigh,
+    )
+}
+
+/**
+ * Lets the user enter their own Telegram api_id / api_hash (from my.telegram.org). Checks the format only;
+ * Telegram itself verifies they're real at the "Send code" step, which bounces back here on rejection.
+ */
+@Composable
+private fun ApiDetailsStep(busy: Boolean, onContinue: (Int, String) -> Unit, onBack: () -> Unit) {
+    var id by rememberSaveable { mutableStateOf(Settings.telegramApiId.takeIf { it != 0 }?.toString().orEmpty()) }
+    var hash by rememberSaveable { mutableStateOf(Settings.telegramApiHash) }
+    var invalid by remember { mutableStateOf<String?>(null) }
+    var help by remember { mutableStateOf(false) }
+    val colors = fieldColors()
+
+    Text("Your Telegram API", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "Enter the api_id and api_hash from my.telegram.org. They stay on this device.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(16.dp))
+    OutlinedTextField(
+        value = id,
+        onValueChange = { id = it; invalid = null },
+        label = { Text("API ID") },
+        singleLine = true,
+        enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(12.dp))
+    OutlinedTextField(
+        value = hash,
+        onValueChange = { hash = it.trim(); invalid = null },
+        label = { Text("API hash") },
+        singleLine = true,
+        enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    invalid?.let {
+        Spacer(Modifier.height(8.dp))
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    }
+    Spacer(Modifier.height(16.dp))
+    PillButton("Continue", enabled = !busy) {
+        val n = id.trim().toIntOrNull()
+        val h = hash.trim()
+        when {
+            n == null || n <= 0 -> invalid = "API ID should be a number, like 1234567."
+            !h.matches(Regex("[0-9a-fA-F]{32}")) -> invalid = "API hash should be 32 letters and digits."
+            else -> onContinue(n, h)
+        }
+    }
+    Row(Modifier.fillMaxWidth()) {
+        TextButton(onClick = onBack, enabled = !busy) { Text("Back") }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { help = true }) { Text("Help") }
+    }
+    if (help) ApiHelpDialog(onDismiss = { help = false })
+}
+
+/** Short how-to for getting an api_id / api_hash, with a shortcut to open my.telegram.org. */
+@Composable
+private fun ApiHelpDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Getting your API details") },
+        text = {
+            Text(
+                "1. Open my.telegram.org and sign in with your phone number.\n" +
+                    "2. Choose \"API development tools\".\n" +
+                    "3. Fill in any app title and short name, then create the app.\n" +
+                    "4. Copy the api_id (a number) and api_hash (32 characters) it shows.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org/apps"))) }
+                onDismiss()
+            }) { Text("Open my.telegram.org") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        containerColor = Cinema.PanelHigh,
+    )
+}
+
+/** The amber submit pill shared by the login steps (same look as [InputStep]'s button). */
+@Composable
+private fun PillButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(if (enabled) Cinema.Accent else SolidColor(Cinema.PanelHigh))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (enabled) Cinema.OnAccent else Cinema.TextDim)
+    }
 }
 
 /** Country dropdown (type to filter by name or code) above the number; starts on the current IP's country. */

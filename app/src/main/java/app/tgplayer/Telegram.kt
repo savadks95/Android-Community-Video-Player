@@ -3,6 +3,7 @@ package app.tgplayer
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import app.tgplayer.data.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,6 +62,15 @@ object Telegram {
         return settled is TdApi.AuthorizationStateReady
     }
 
+    /**
+     * Recreate the client so it re-reads [tdlibParameters] — used when the user sets or clears their own API
+     * credentials at the login screen. Safe only before sign-in: [TdApi.Close] drops the current client and
+     * [onUpdate] opens a fresh one on AuthorizationStateClosed, which re-requests the parameters.
+     */
+    suspend fun restart() {
+        runCatching { send(TdApi.Close()) }
+    }
+
     suspend fun <T : TdApi.Object> send(function: TdApi.Function<T>): T =
         suspendCancellableCoroutine { cont ->
             val c = client ?: return@suspendCancellableCoroutine cont.resumeWithException(IllegalStateException("Telegram.start() not called"))
@@ -97,8 +107,12 @@ object Telegram {
         useFileDatabase = true
         useChatInfoDatabase = true
         useMessageDatabase = true
-        apiId = BuildConfig.TELEGRAM_API_ID
-        apiHash = Secrets.telegramApiHash
+        // The user can supply their own api_id/api_hash at login (kept on-device in Settings); fall back to ours.
+        val customId = Settings.telegramApiId
+        val customHash = Settings.telegramApiHash
+        val useCustom = customId != 0 && customHash.isNotBlank()
+        apiId = if (useCustom) customId else BuildConfig.TELEGRAM_API_ID
+        apiHash = if (useCustom) customHash else Secrets.telegramApiHash
         systemLanguageCode = Locale.getDefault().toLanguageTag()
         deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}"
         systemVersion = "" // empty = TDLib detects it

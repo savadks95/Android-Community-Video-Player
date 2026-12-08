@@ -3,6 +3,22 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-08] feature | Custom Telegram api_id/api_hash at login
+
+The Telegram login now has a second gate after the existing `AccountSafetyNotice` ("Before you sign in"):
+`RecommendOwnApiDialog` ("Use your own Telegram API?") with **Use My Details** / **Continue with Defaults**.
+- **Storage** (`Settings`): `telegramApiId` (int, 0 = none) and `telegramApiHash` (String, `SecretBox`-encrypted
+  at rest, "" = none). On-device only.
+- **Credentials** (`Telegram.tdlibParameters`): uses the custom pair when both are set, else `BuildConfig`/`Secrets`.
+  Since TDLib takes `SetTdlibParameters` only once (at start, before the login screen shows), applying new
+  creds needs `Telegram.restart()` — `TdApi.Close()` drops the client and `onUpdate` recreates it on
+  `AuthorizationStateClosed`, re-requesting parameters. Safe only pre-sign-in (which is where login is).
+- **UI** (`LoginScreen`): `ApiDetailsStep` (api_id + api_hash fields, Continue, Help, Back) replaces the phone
+  step while `showApiScreen`. `ApiHelpDialog` links to my.telegram.org. Validation is **format only**
+  (api_id = positive int, api_hash = 32 hex) — TDLib validates realness only at "Send code" (`API_ID_INVALID`).
+  On that rejection with custom creds active, an "Edit API details" button bounces back to the step; the
+  recommend dialog's Defaults clears the custom pair (and restarts if one was set).
+
 ## [2026-12-07] feature | Redeem code + seasonal effects (hidden extra)
 
 More ends with a **Redeem code** row (dialog: trimmed, case-insensitive; unknown → "That code isn't valid").

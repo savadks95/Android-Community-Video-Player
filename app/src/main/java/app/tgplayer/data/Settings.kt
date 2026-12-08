@@ -86,6 +86,12 @@ object Settings {
     var jellyfinDeviceId: String
         get() = prefs.getString("jellyfin_device_id", "").orEmpty()
         set(value) = prefs.edit().putString("jellyfin_device_id", value).apply()
+    /** A Telegram api_id the user entered at login (from my.telegram.org); 0 means use the app's built-in one. */
+    var telegramApiId by int("tg_api_id", 0)
+    /** The matching api_hash, encrypted at rest ([SecretBox]); "" means use the app's built-in one. Stays on this device. */
+    var telegramApiHash: String
+        get() = SecretBox.decrypt(prefs.getString("tg_api_hash", "").orEmpty())
+        set(value) = prefs.edit().putString("tg_api_hash", if (value.isEmpty()) "" else SecretBox.encrypt(value)).apply()
     /** Files picked from Google Drive and other cloud apps via the system picker ([app.tgplayer.local.CloudFiles]):
      *  a JSON array of content:// URIs + display names. The OS holds the actual (persisted) read grant. */
     var driveFilesJson: String
