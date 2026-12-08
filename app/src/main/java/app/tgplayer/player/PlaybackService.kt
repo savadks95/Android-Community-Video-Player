@@ -11,6 +11,7 @@ import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -127,7 +128,7 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val uri = mediaItem?.localConfiguration?.uri
-                if (uri != null && uri.scheme?.lowercase() in setOf("http", "https")) StreamCache.readAhead(this@PlaybackService, uri)
+                if (uri != null && mediaItem?.isRadio() != true && uri.scheme?.lowercase() in setOf("http", "https")) StreamCache.readAhead(this@PlaybackService, uri)
                 else StreamCache.cancel()
             }
         })
@@ -185,3 +186,6 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+/** A live internet radio station (Music → Radio): endless, so never read ahead to disk, resumed or kept in history. */
+internal fun MediaItem.isRadio() = mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_RADIO_STATION

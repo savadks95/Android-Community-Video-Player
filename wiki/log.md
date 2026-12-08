@@ -3,6 +3,36 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-08] fix | Pasted radio links no longer grow the read-ahead file forever
+
+Follow-up to the internet radio entry below. A radio URL pasted in Browse → Network stream was read ahead to disk:
+`HttpDownload` never sees an end, and `trim` keeps the current file, so it grew without bound while playing and
+paused. Now `HttpDownload.open` treats a plain `200` with no `Content-Length` as live (`isLiveStream`, checked
+against 11 popular stations' real headers: all `200`, no length, `icy-*` headers), marks itself `live` and throws
+`LiveStreamException` (permanent, no retries). `RoutingDataSource.open` catches it, cancels read-ahead and opens
+`StreamCache.plainHttp` with the same `DataSpec` (keeps Media3's ICY header). `StreamCache.readAhead` and
+`HttpStreamDataSource.open` skip a download already known live. Still open: a pasted live link saves a history
+position like any link (the Radio page's `live` flag avoids that). Test: `LiveStreamTest`; 52 unit tests green.
+
+## [2026-12-08] feature | Internet radio (second hidden extra, code `iradio`)
+
+`Unlock.RADIO` (code hash in `Unlocks.kt`, switch `Settings.internetRadio` under More → Unlocked). While on, the
+Music tab's chip row ends with **Radio**, which swaps the tab for `RadioPage` (`ui/RadioScreens.kt`): favourites
+(`Settings.radioFavourites`, JSON), then the most played stations for `Locale.getDefault().country`, or a debounced
+name search.
+- **Directory** (`data/RadioBrowser.kt`): Radio Browser API, clean room from api.radio-browser.info only (no code
+  read from Traydio/tera/streborn/owntone; licences checked: MIT, MIT, Apache-2.0 + NOTICE, GPL-2.0). Server by
+  reverse DNS of `all.api.radio-browser.info`, shuffled, the round-robin name as last resort (its cert is valid,
+  checked with curl); `User-Agent: TGPlayer/<version>`; `/json/url/<uuid>` on each play, as the API asks.
+  `parseStations` drops non-http(s) streams, nameless or id-less rows, non-http favicons (crowd-edited data).
+- **Playback**: `PlayerActivity.intent(..., live = true)` tags the items `MEDIA_TYPE_RADIO_STATION`
+  (`MediaItem.isRadio()`, PlaybackService.kt). Radio items skip `StreamCache.readAhead` in both the activity and
+  the service's transition listener (an endless stream would grow the read-ahead file without bound, since `trim`
+  keeps the current file), never resume, and never write history.
+- **Open**: a pasted radio link in Browse → Network stream still goes through read-ahead (pre-existing).
+- **Play policy**: the Deceptive Behavior policy bans "hidden, dormant, or undocumented features"; owner went ahead with the code gate after that note, so
+  disclose the extras in the store listing / reviewer notes before a Play release.
+
 ## [2026-12-08] feature | Custom Telegram api_id/api_hash at login
 
 The Telegram login now has a second gate after the existing `AccountSafetyNotice` ("Before you sign in"):

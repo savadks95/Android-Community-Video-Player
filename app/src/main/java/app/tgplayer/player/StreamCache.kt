@@ -59,6 +59,7 @@ object StreamCache {
         // A Jellyfin transcode is made as it's read (no byte ranges): the player reads it once, straight from HTTP.
         if (!Settings.readAhead || Util.inferContentType(uri) != C.CONTENT_TYPE_OTHER || Jellyfin.isTranscode(uri.toString())) return cancel()
         val next = download(context, uri)
+        if (next.live) return cancel() // found to be endless earlier: RoutingDataSource plays it from plain HTTP
         if (current !== next) current?.stop()
         current = next
         next.aim(0) // start from the beginning; the player re-aims it at its own position
@@ -130,6 +131,8 @@ class HttpDownload(val uri: Uri, val file: File) {
     @Volatile private var writeOffset = -1L
     @Volatile var length = -1L; private set
     @Volatile var error: IOException? = null; private set
+    /** The server sent a live stream (internet radio). It never ends, so it can't be downloaded ahead. */
+    @Volatile var live = false; private set
 
     init {
         loadRanges()
@@ -246,6 +249,11 @@ class HttpDownload(val uri: Uri, val file: File) {
                     return c.inputStream to AutoCloseable { c.disconnect() }
                 }
                 200 -> {
+                    if (isLiveStream(code, c.contentLengthLong)) {
+                        c.disconnect()
+                        live = true
+                        throw LiveStreamException()
+                    }
                     c.contentLengthLong.takeIf { it > 0 }?.let { length = it }
                     val input = c.inputStream
                     var skipped = 0L
@@ -272,6 +280,9 @@ class HttpDownload(val uri: Uri, val file: File) {
 
     class HttpStatusException(val code: Int) : IOException("HTTP $code")
 
+    /** Thrown instead of reading ahead an endless stream; [RoutingDataSource] then plays it from plain HTTP. */
+    class LiveStreamException : IOException("Live stream: not read ahead")
+
     /**
      * True if [url]'s host resolves to any loopback / LAN / link-local / multicast address. Reject-if-any
      * so a dual-record host can't slip a private address past the check.
@@ -288,7 +299,7 @@ class HttpDownload(val uri: Uri, val file: File) {
 
     /** Refused by policy, bad address, or a 4xx answer: the same request will fail again. */
     private fun isPermanent(e: IOException) =
-        e is UnknownServiceException || e is MalformedURLException || (e is HttpStatusException && e.code in 400..499)
+        e is UnknownServiceException || e is MalformedURLException || e is LiveStreamException || (e is HttpStatusException && e.code in 400..499)
 
     // ─── Range bookkeeping ───────────────────────────────────────────────────
 
@@ -320,3 +331,10 @@ class HttpDownload(val uri: Uri, val file: File) {
         const val TAG = "HttpDownload"
     }
 }
+
+/**
+ * A live stream (internet radio): the server ignored our `Range: bytes=N-` (plain 200) and gave no length. Checked
+ * 2026-12-08 against 11 popular Radio Browser stations (Icecast, Shoutcast, CDNs): all answered exactly that. A
+ * plain file served without a length is caught too; it just plays from HTTP without the disk read-ahead.
+ */
+internal fun isLiveStream(code: Int, contentLength: Long) = code == 200 && contentLength < 0

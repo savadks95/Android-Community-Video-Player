@@ -204,7 +204,10 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         // Extras redeemed with a code, each with its own switch; the Redeem code row stays last.
         if (unlocked.isNotEmpty()) item { Group("Unlocked") }
         items(Unlock.entries.filter { it in unlocked }, key = { it.name }) { u ->
-            when (u) { Unlock.SEASONS -> Toggle(u.title, u.note, Unlocks::seasonsOn) }
+            when (u) {
+                Unlock.SEASONS -> Toggle(u.title, u.note, Unlocks::seasonsOn)
+                Unlock.RADIO -> Toggle(u.title, u.note, Unlocks::radioOn)
+            }
         }
         item { ActionRow("Redeem code", "Got a code? Enter it to unlock an extra") { showRedeem = true } }
     }
@@ -362,7 +365,7 @@ private fun ContinueWatchingScreen(onBack: () -> Unit, modifier: Modifier) {
 const val PRIVACY_POLICY_URL = "https://github.com/savadks95/Android-Community-Video-Player/blob/main/docs/privacy-policy.md"
 
 @Composable
-private fun Group(title: String) =
+internal fun Group(title: String) =
     SectionTitle(title, Modifier.padding(top = 26.dp, bottom = 6.dp))
 
 @Composable

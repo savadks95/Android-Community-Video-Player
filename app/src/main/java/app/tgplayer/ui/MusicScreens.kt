@@ -98,6 +98,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.tgplayer.data.MediaKind
 import app.tgplayer.data.Settings
+import app.tgplayer.data.Unlock
+import app.tgplayer.data.Unlocks
 import app.tgplayer.data.playableKind
 import app.tgplayer.local.LocalItem
 import app.tgplayer.local.LocalMedia
@@ -173,6 +175,11 @@ fun MusicTab(modifier: Modifier = Modifier) {
     // (playlist being renamed, or null for a new one; songs to put in a new one)
     var naming by remember { mutableStateOf<Pair<Store.Playlist?, List<LocalItem>>?>(null) }
     var deleting by remember { mutableStateOf<Store.Playlist?>(null) }
+    // Internet radio is a code-unlocked extra with its own switch in More.
+    val unlocks by Unlocks.unlocked.collectAsState()
+    val toggles by Unlocks.toggles.collectAsState()
+    val radioOn = remember(unlocks, toggles) { Unlocks.active(Unlock.RADIO) }
+    var radio by rememberSaveable { mutableStateOf(false) }
 
     val all = songs.orEmpty()
     val byPath = remember(songs) { all.associateBy { it.path } }
@@ -238,12 +245,17 @@ fun MusicTab(modifier: Modifier = Modifier) {
                     empty = if (list.isEmpty()) "Add songs with the ⋮ button beside any song." else null,
                 )
             }
+            radio && radioOn -> {
+                BackHandler { radio = false }
+                RadioPage(controller, onBack = { radio = false })
+            }
             else -> LibraryGrid(
                 access, songs, all, albums, artists, playlists, controller,
                 view, { view = it }, recent, { recent = !recent }, query, { query = it },
                 hideChat, { hideChat = !hideChat; Settings.hideChatAudio = hideChat },
                 onAlbum = { openAlbum = it }, onArtist = { openArtist = it }, onPlaylist = { openPlaylist = it },
                 onNewPlaylist = { naming = null to emptyList() }, onMenu = onMenu, byPath = byPath,
+                onRadio = if (radioOn) ({ radio = true }) else null,
             )
         }
     }
@@ -337,7 +349,7 @@ private fun LibraryGrid(
     view: MusicView, onView: (MusicView) -> Unit, recent: Boolean, onRecent: () -> Unit, query: String, onQuery: (String) -> Unit,
     hideChat: Boolean, onHideChat: () -> Unit,
     onAlbum: (String) -> Unit, onArtist: (String) -> Unit, onPlaylist: (Long) -> Unit, onNewPlaylist: () -> Unit,
-    onMenu: (SongTarget) -> Unit, byPath: Map<String, LocalItem>,
+    onMenu: (SongTarget) -> Unit, byPath: Map<String, LocalItem>, onRadio: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val q = query.trim()
@@ -361,6 +373,7 @@ private fun LibraryGrid(
         full {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MusicView.entries.forEach { MusicChip(it.label, view == it) { onView(it) } }
+                onRadio?.let { MusicChip("Radio", false, it) }
             }
         }
         full {
@@ -575,7 +588,7 @@ private fun SongArt(song: LocalItem, modifier: Modifier) {
  * It connects to the playback service only when that is already running, so opening the app never starts it.
  */
 @Composable
-private fun MiniPlayer(controller: MediaController?, modifier: Modifier = Modifier) {
+internal fun MiniPlayer(controller: MediaController?, modifier: Modifier = Modifier) {
     controller?.let { MiniBar(it, modifier) }
 }
 

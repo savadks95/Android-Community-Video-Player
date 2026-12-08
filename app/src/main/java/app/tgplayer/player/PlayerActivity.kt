@@ -292,11 +292,17 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         val index = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, uris.lastIndex)
         // Off the main thread: it reads folders for subtitles, and a long folder playlist froze the screen (ANR).
         val folderSubs = HashMap<String, List<File>>() // each folder listed once, not once per video
-        val items = withContext(Dispatchers.IO) { uris.mapIndexed { i, u -> buildItem(u, titles?.getOrNull(i), folderSubs, withServerSubs = i == index) } }
-        val start = if (Settings.resume) Store.history(uris[index])?.takeIf { it.positionMs > 5_000 && it.fraction < 0.95f }?.positionMs ?: 0L else 0L
+        val built = withContext(Dispatchers.IO) { uris.mapIndexed { i, u -> buildItem(u, titles?.getOrNull(i), folderSubs, withServerSubs = i == index) } }
+        val live = intent.getBooleanExtra(EXTRA_LIVE, false)
+        val items = if (!live) built else built.map {
+            it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).build()).build()
+        }
+        val start = if (Settings.resume && !live) Store.history(uris[index])?.takeIf { it.positionMs > 5_000 && it.fraction < 0.95f }?.positionMs ?: 0L else 0L
         audioOnly = playableKind(null, Uri.parse(uris[index]).lastPathSegment) == MediaKind.AUDIO
         // Register a link for disk read-ahead before the player's first request (the service also does it on track changes).
-        Uri.parse(uris[index]).takeIf { it.scheme == "http" || it.scheme == "https" }?.let { StreamCache.readAhead(this, it) }
+        // A radio stream never ends, so it can't be downloaded ahead: it plays straight from HTTP.
+        if (live) StreamCache.cancel()
+        else Uri.parse(uris[index]).takeIf { it.scheme == "http" || it.scheme == "https" }?.let { StreamCache.readAhead(this, it) }
         controller.setMediaItems(items, index, start)
         controller.prepare()
         controller.play()
@@ -929,6 +935,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     private fun saveProgress() {
         val p = player?.let { TranscodeAwarePlayer(it) } ?: return // the film's own times during a transcode
+        if (p.currentMediaItem?.isRadio() == true) return // live: no position to come back to
         val position = p.currentPosition
         if (position <= 0) return
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
@@ -1001,6 +1008,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         private const val EXTRA_TITLES = "titles"
         private const val EXTRA_INDEX = "index"
         private const val EXTRA_OPEN_ONLY = "open_only"
+        private const val EXTRA_LIVE = "live"
 
         /** Every intent this app builds for the player carries the key [dropForeignExtras] checks. */
         private fun own(context: Context): Intent =
@@ -1012,9 +1020,10 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         fun intent(context: Context, chatId: Long, messageId: Long): Intent =
             own(context).putExtra(EXTRA_CHAT, chatId).putExtra(EXTRA_MESSAGE, messageId)
 
-        /** A playlist of local files or links, starting at [index]. */
-        fun intent(context: Context, uris: List<String>, titles: List<String>?, index: Int): Intent =
+        /** A playlist of local files or links, starting at [index]. [live] = internet radio ([isRadio]). */
+        fun intent(context: Context, uris: List<String>, titles: List<String>?, index: Int, live: Boolean = false): Intent =
             own(context)
+                .putExtra(EXTRA_LIVE, live)
                 .putStringArrayListExtra(EXTRA_URIS, ArrayList(uris))
                 .apply { if (titles != null) putStringArrayListExtra(EXTRA_TITLES, ArrayList(titles)) }
                 .putExtra(EXTRA_INDEX, index)

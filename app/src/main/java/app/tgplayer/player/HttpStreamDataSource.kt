@@ -30,6 +30,7 @@ class HttpStreamDataSource(private val context: Context) : BaseDataSource(/* isN
         uri = dataSpec.uri
         transferInitializing(dataSpec)
         val dl = StreamCache.download(context, dataSpec.uri)
+        if (dl.live) throw HttpDownload.LiveStreamException()
         download = dl
         position = dataSpec.position
         dl.aim(position)

@@ -30,6 +30,7 @@ With your permission (Android's "Music and audio" and "Videos" permissions), TG 
 | **Your Jellyfin server** | When you use Jellyfin | Your sign-in, and the requests needed to browse and play, go only to the server address you entered. |
 | **Your network drives** | When you browse them | Your drive's credentials and file requests go only to that drive. |
 | **Web links** | When you play a link | The request goes only to the server in that link. |
+| **Radio Browser** (radio-browser.info) | Only if Internet radio is unlocked and you open Music → Radio | Your phone's country code (from its region setting) to list popular stations there, what you type in the station search, and which station you play (the directory counts plays). The station itself then receives the stream request, like a web link. Favourite stations are kept only on your device. |
 | **Google Cast** | Only when you cast | The media you cast is sent to your Chromecast or Google TV on your network. Casting uses Google Play services; Google's [privacy policy](https://policies.google.com/privacy) applies. |
 
 TG Player does not sell or share your data with anyone else, and it does not use your data for advertising. Telegram's own sponsored messages are shown in channels because Telegram's API terms require it; Telegram chooses them.

@@ -27,6 +27,9 @@ is a remote via `MediaController`. See [[architecture]].
 - **StreamCache / HttpDownload** — disk read-ahead for progressive http: one
   daemon thread per URI, `Range` GETs, sparse `RandomAccessFile`, downloaded
   ranges persisted to a `.ranges` sidecar, oldest-first trim to `cacheLimitGb`.
+  Live streams (`isLiveStream`: plain 200, no length, i.e. internet radio) throw `LiveStreamException`;
+  `RoutingDataSource` catches it and plays the URI from `plainHttp` instead, and `readAhead` skips it after.
+  Radio-page stations never get here: they're tagged `isRadio()` and skip read-ahead up front.
 - **PlayableFirstLoadControl** — `LoadControl` delegate that keeps loading past
   the byte target until enough *duration* is buffered, so video-only byte fills
   don't stall playback.

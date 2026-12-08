@@ -36,7 +36,17 @@ class RoutingDataSource(private val context: Context) : DataSource {
         }
         listeners.forEach(source::addTransferListener)
         delegate = source
-        return source.open(dataSpec)
+        return try {
+            source.open(dataSpec)
+        } catch (e: HttpDownload.LiveStreamException) {
+            // An endless stream (a pasted radio link) would grow the read-ahead file forever: play it from HTTP.
+            source.close()
+            StreamCache.cancel()
+            val plain = StreamCache.plainHttp.createDataSource()
+            listeners.forEach(plain::addTransferListener)
+            delegate = plain
+            plain.open(dataSpec)
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =

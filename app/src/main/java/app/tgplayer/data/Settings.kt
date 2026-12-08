@@ -36,6 +36,12 @@ object Settings {
     var preferFfmpeg by bool("prefer_ffmpeg", false)
     /** Seasonal effects on the main screens, once unlocked with a code ([Unlocks]); redeeming switches it on. */
     var seasonalEffects by bool("seasonal_effects", true)
+    /** The Music tab's Radio chip, once unlocked with a code ([Unlocks]); redeeming switches it on. */
+    var internetRadio by bool("internet_radio", true)
+    /** Radio stations starred in the Music tab's Radio page, as a JSON array ([RadioBrowser.Station]). */
+    var radioFavourites: String
+        get() = prefs.getString("radio_favourites", "").orEmpty()
+        set(value) = prefs.edit().putString("radio_favourites", value).apply()
     /** Shorten silent stretches in the audio (ExoPlayer silence-skipping). */
     var skipSilence by bool("skip_silence", false)
     /** Even out loud and quiet parts (dynamic-range compression) so quiet dialogue stays audible. */

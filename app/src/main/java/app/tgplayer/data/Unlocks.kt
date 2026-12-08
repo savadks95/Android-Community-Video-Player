@@ -10,6 +10,7 @@ import java.io.File
 /** Hidden extras a Redeem Code (More → Redeem code) switches on. Each has its own on/off toggle in More. */
 enum class Unlock(val title: String, val note: String) {
     SEASONS("Seasonal effects", "Snow and reindeer in winter, petals in spring, fireflies in summer, leaves in autumn. They settle on cards and scatter when you tap or scroll."),
+    RADIO("Internet radio", "A Radio chip in the Music tab: popular stations near you, search and favourites, from the free Radio Browser directory."),
 }
 
 /**
@@ -32,12 +33,18 @@ object Unlocks {
     }
 
     /** Whether [u] is redeemed and switched on. */
-    fun active(u: Unlock) = u in unlocked.value && when (u) { Unlock.SEASONS -> Settings.seasonalEffects }
+    fun active(u: Unlock) = u in unlocked.value && when (u) {
+        Unlock.SEASONS -> Settings.seasonalEffects
+        Unlock.RADIO -> Settings.internetRadio
+    }
 
     /** Toggle target for More's switch rows: writes the setting and wakes the effect layer. */
     var seasonsOn: Boolean
         get() = Settings.seasonalEffects
         set(value) { Settings.seasonalEffects = value; toggles.value++ }
+    var radioOn: Boolean
+        get() = Settings.internetRadio
+        set(value) { Settings.internetRadio = value; toggles.value++ }
 
     /** The extra [code] unlocks (trimmed, any case), or null for an unknown code. Off the main thread: PBKDF2 is slow on purpose. */
     suspend fun match(code: String): Unlock? = withContext(Dispatchers.Default) { unlockFor(code) }
@@ -54,7 +61,10 @@ object Unlocks {
             file.failWrite(out) // keep the old file whole; the unlock just isn't saved
             throw e
         }
-        when (u) { Unlock.SEASONS -> Settings.seasonalEffects = true }
+        when (u) {
+            Unlock.SEASONS -> Settings.seasonalEffects = true
+            Unlock.RADIO -> Settings.internetRadio = true
+        }
         unlocked.value = next
         toggles.value++
         true
@@ -68,6 +78,7 @@ private val CODE_SALT = "d2da0ec3ad4a7378d99f2553b9d4b1e1".chunked(2).map { it.t
 private const val CODE_ITERATIONS = 20_000
 private val CODE_HASHES = mapOf(
     "cbdf7c31d06c7d79b21dcbb51897e9655496f7fea6c4f3e8a00ec961b936c093" to Unlock.SEASONS,
+    "a4c848f18d9ae3b95fc50ce761d8952746c033d3ebf729fae4b0286295d8af0c" to Unlock.RADIO,
 )
 
 /** Pure lookup behind [Unlocks.match]: normalises [code] and compares its salted hash, so it runs in JVM tests. */

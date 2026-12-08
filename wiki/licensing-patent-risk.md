@@ -118,6 +118,14 @@ https://core.telegram.org/api/obtaining_api_id.
   any videos or music; only play content you have the rights to" notice to More → About and the
   README, and store-description + screenshot rules to the Play checklist.
 
+- **Internet radio — clean room.** `data/RadioBrowser.kt` was written from the Radio Browser API docs only
+  (API is free for free and non-free apps; station data has no stated licence [uncertain]). Repos reviewed for
+  licence only, no code read: Traydio (MIT), tera (MIT), streborn (Apache-2.0 since v1.0.13, NOTICE must be shown
+  if any code is used, name not licensed), owntone-server (GPL-2.0, incompatible with the proprietary Cast SDK). No
+  third-party notice needed. The Radio page credits Radio Browser and says TG Player doesn't host the streams.
+  No record or download of streams (Play's IP policy names that as infringement). AAC streams decode with the
+  phone's own decoders (the bundled FFmpeg has no AAC).
+
 ## Checklist
 
 - [x] FFmpeg built from source, LGPL enforced, AAC removed (`native/ffmpeg/build.sh`, 2026-11-28).

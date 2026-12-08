@@ -50,6 +50,13 @@ re-query via `produceState(..., version)`. Theme: two dark palettes the user pic
 `Modifier.ledge()` top edges (cards, nav pill) and react to taps and scrolls. When it's off it's a plain Box and
 `ledge()` does nothing. New card types should add `.ledge()` to their artwork box.
 
+## Internet radio (hidden extra)
+
+Code `iradio` unlocks `Unlock.RADIO`; with its More switch on, the Music tab shows a **Radio** chip that swaps in
+`RadioPage` (RadioScreens.kt). Stations come from `data/RadioBrowser.kt` and play via
+`PlayerActivity.intent(..., live = true)`, which marks them `isRadio()` so they bypass disk read-ahead and history.
+The chip sits below the file-access gate, so without file permission the Radio chip isn't reachable.
+
 ## Hotspots (see [[synthesis/optimization-targets]])
 
 Dominant compounding issue on the Telegram grid: `MediaItem`/`ChatItem` are
