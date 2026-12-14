@@ -1,6 +1,6 @@
 ---
 tags: [distribution, fdroid, build]
-sources: [app/src/main/jniLibs, app/build.gradle.kts, gradle/libs.versions.toml, app/src/main/java/app/tgplayer/player/PlaybackService.kt, app/src/main/AndroidManifest.xml]
+sources: [app/src/main/jniLibs, app/build.gradle.kts, gradle/libs.versions.toml, app/src/main/java/app/macp/player/PlaybackService.kt, app/src/main/AndroidManifest.xml]
 updated: 2026-11-28
 ---
 

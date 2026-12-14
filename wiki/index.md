@@ -1,11 +1,11 @@
 # Wiki index
 
-LLM-maintained knowledge base for TG Player. The AI owns these pages; the human
+LLM-maintained knowledge base for MACP. The AI owns these pages; the human
 reads them. See `AGENTS.md` for the rules, `log.md` for history.
 
 ## Core
 
-- [[overview]] — what TG Player is: one player, many sources (phone, Telegram,
+- [[overview]] — what MACP is: one player, many sources (phone, Telegram,
   SMB/FTP/SFTP, Jellyfin, web, Library).
 - [[architecture]] — three OS components, owned Media3 player, hand-rolled
   Compose UI over globals; playback data flow and threading invariants.
@@ -14,9 +14,9 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
 
 ## Entities
 
-- [[player-engine]] — `app.tgplayer.player`: Media3 core, routing, DataSources,
+- [[player-engine]] — `app.macp.player`: Media3 core, routing, DataSources,
   read-ahead cache, equalizer, cast, extractors, subtitles.
-- [[ui-compose]] — `app.tgplayer.ui` + player screens: manual nav, four image
+- [[ui-compose]] — `app.macp.ui` + player screens: manual nav, four image
   loaders, state over globals.
 - [[data-integrations]] — persistence (SQLite/Prefs/files), TDLib, Jellyfin/TMDb
   HTTP, LAN drives, DropIt.

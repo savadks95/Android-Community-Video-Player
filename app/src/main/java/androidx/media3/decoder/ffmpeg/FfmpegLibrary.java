@@ -41,7 +41,7 @@ public final class FfmpegLibrary {
         }
       };
 
-  // TG Player: checker-framework @MonotonicNonNull dropped (compile-only dependency in Media3).
+  // MACP: checker-framework @MonotonicNonNull dropped (compile-only dependency in Media3).
   private static String version;
   private static int inputBufferPaddingSize = C.LENGTH_UNSET;
 

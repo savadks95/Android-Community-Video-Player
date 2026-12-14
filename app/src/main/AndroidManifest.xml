@@ -37,7 +37,7 @@
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.TGPlayer">
+        android:theme="@style/Theme.MACP">
 
         <activity
             android:name=".MainActivity"
@@ -50,7 +50,7 @@
         </activity>
 
         <!-- configChanges: rotating or entering PiP must not rebuild the player and restart the stream.
-             Exported so other apps can "Open with" TG Player for video/audio files and links. -->
+             Exported so other apps can "Open with" MACP for video/audio files and links. -->
         <activity
             android:name=".player.PlayerActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

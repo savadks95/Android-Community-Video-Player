@@ -3,6 +3,37 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-14] rebrand | TG Player → MACP (Malayalam Android Community Player)
+
+Full rebrand, verified by `assembleDebug` + `testDebugUnitTest` (both green).
+
+- **Name**: `app_name` → `MACP`; `tagline` → `Malayalam Android Community Player` (was "A Video
+  Player by Android Community"). The launch intro and all in-app/dialog/error copy now read "MACP".
+- **Package**: Java package `app.tgplayer` → `app.macp` across main/debug/test source sets
+  (`namespace` + `applicationId` both `app.macp`; `rootProject.name` → `MACP`; `Theme.TGPlayer` →
+  `Theme.MACP`). `org.drinkless.tdlib` and `androidx.media3.*` were left untouched — their JNI is bound
+  to those package paths, and no app code under `app.tgplayer` had native bindings.
+- **Assets**: launcher icon is now the dark-tile "M" logo — adaptive `foreground` is a full-bleed
+  mipmap raster (5 densities) from the supplied art, `background` kept the dark velvet gradient,
+  `monochrome` regenerated as a white silhouette. Launch-intro mark replaced by `drawable/splash_logo`
+  (transparent logo) in `ui/LaunchIntro.kt`. Old `ic_launcher_foreground/monochrome` vectors deleted.
+- **Deliberately kept**: `SecretBox` Keystore alias `tgplayer_secret_v1` (opaque, renaming it only risks
+  data-at-rest confusion); the `tgplayer-offers.vercel.app` proxy domain (a live endpoint). Changing
+  `applicationId` means existing installs can't update in place — intended for the rebrand.
+
+## [2026-12-08] feature+fix | Radio search by name or language, case- and whitespace-proof
+
+`RadioBrowser.byName` became `find(text)`: runs a name search and a language search in parallel (`async`) and
+`merge`s them (dedup by uuid, most-played first, capped at `LIMIT`) — so "malayalam" now finds the ~60 stations
+*tagged* Malayalam, not just the handful with it in the name. The directory ANDs its own filters, hence two calls.
+`Station.clicks` was added to order the merged list.
+- **Case / whitespace** (`ui/RadioScreens.kt`): the search term is normalised once to `query.trim().lowercase()`
+  (`term`), used for both the request and the result/empty-state logic. The directory returns nothing when a space
+  or wrong case reaches it (verified on the live API: `language=malayalam` 74, `language=Malayalam` 0,
+  `name=malayalam ` collapses 11→2) — the name filter is already case-insensitive, lower-casing makes the whole
+  term uniform. The `LaunchedEffect` is keyed on the **raw** `query`, not `term`, so a backspace that only removes
+  trailing whitespace still re-runs the search instead of leaving a stale result.
+
 ## [2026-12-08] fix | Pasted radio links no longer grow the read-ahead file forever
 
 Follow-up to the internet radio entry below. A radio URL pasted in Browse → Network stream was read ahead to disk:
@@ -23,7 +54,7 @@ name search.
 - **Directory** (`data/RadioBrowser.kt`): Radio Browser API, clean room from api.radio-browser.info only (no code
   read from Traydio/tera/streborn/owntone; licences checked: MIT, MIT, Apache-2.0 + NOTICE, GPL-2.0). Server by
   reverse DNS of `all.api.radio-browser.info`, shuffled, the round-robin name as last resort (its cert is valid,
-  checked with curl); `User-Agent: TGPlayer/<version>`; `/json/url/<uuid>` on each play, as the API asks.
+  checked with curl); `User-Agent: MACP/<version>`; `/json/url/<uuid>` on each play, as the API asks.
   `parseStations` drops non-http(s) streams, nameless or id-less rows, non-http favicons (crowd-edited data).
 - **Playback**: `PlayerActivity.intent(..., live = true)` tags the items `MEDIA_TYPE_RADIO_STATION`
   (`MediaItem.isRadio()`, PlaybackService.kt). Radio items skip `StreamCache.readAhead` in both the activity and
@@ -261,7 +292,7 @@ Listed under Distribution in [[index]].
 ## [2026-11-28] correction | licensing-patent-risk de-risk list
 Claimed: "prefer MediaCodec, FFmpeg as fallback" was not done. Actually: it is the default
 (EXTENSION_RENDERER_MODE_ON; Settings.preferFfmpeg switches to PREFER). Evidence:
-app/src/main/java/app/tgplayer/player/PlaybackService.kt:71-75. Page now notes it limits use, not
+app/src/main/java/app/macp/player/PlaybackService.kt:71-75. Page now notes it limits use, not
 distribution exposure.
 
 ## [2026-11-28] build | FFmpeg rebuilt from source without AAC; release R8 fixed

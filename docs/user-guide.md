@@ -1,6 +1,6 @@
-# TG Player user guide
+# MACP user guide
 
-TG Player is a video and music player for Android phones and Android TV. It plays what is on your phone, what is in your Telegram chats and channels, what is on your home network (PCs, NAS boxes, FTP and SFTP servers, Jellyfin), and links from the web. All of it is in one app with one player.
+MACP is a video and music player for Android phones and Android TV. It plays what is on your phone, what is in your Telegram chats and channels, what is on your home network (PCs, NAS boxes, FTP and SFTP servers, Jellyfin), and links from the web. All of it is in one app with one player.
 
 This guide covers what each screen does and how to use it.
 
@@ -30,9 +30,9 @@ This guide covers what each screen does and how to use it.
 
 ### First launch
 
-<img src="images/launch-intro.jpg" width="300" alt="Launch intro: the amber play mark, TG PLAYER and the tagline">
+<img src="images/launch-intro.jpg" width="300" alt="Launch intro: the MACP logo, name and tagline">
 
-Each time the app starts, the TG Player mark springs in on an amber glow. The name **TG PLAYER** and the tagline *A Video Player by Android Community* follow, and then the app opens. Tap anywhere to skip it. The intro only plays when the app starts fresh, not when you rotate the phone or come back to it.
+Each time the app starts, the MACP logo springs in on an amber glow. The name **MACP** and the tagline *Malayalam Android Community Player* follow, and then the app opens. Tap anywhere to skip it. The intro only plays when the app starts fresh, not when you rotate the phone or come back to it.
 
 ### Allowing access to your files
 
@@ -40,9 +40,9 @@ The **Video**, **Music** and **Browse → Storage** sections need permission to 
 
 - **Android 13 and newer:** Android asks to allow access to **Music and audio** and **Photos and videos**. Allow both.
 - **Android 12 and older:** the usual storage permission prompt appears.
-- If you denied it twice, Android stops asking; the button then opens TG Player's page in Settings → **Permissions**.
+- If you denied it twice, Android stops asking; the button then opens MACP's page in Settings → **Permissions**.
 
-TG Player reads only videos and music. It never asks to manage all files, so on Android 11 and newer the folder browser shows folders, videos and music only.
+MACP reads only videos and music. It never asks to manage all files, so on Android 11 and newer the folder browser shows folders, videos and music only.
 
 The app checks again whenever you return to it. Telegram, web links, network drives and Jellyfin work without file access.
 
@@ -111,7 +111,7 @@ Every song on your phone, A to Z, with a count at the top (*N songs on this phon
 
 ## 4. Browse tab
 
-Everywhere TG Player can play from.
+Everywhere MACP can play from.
 
 ### Sources
 
@@ -123,11 +123,11 @@ Everywhere TG Player can play from.
 
 **Internal storage** is listed first, then **SD card** and any **External drive** (USB drives) when connected.
 
-- **Folders:** open one to see its sub-folders first, then the files TG Player can play, with thumbnails and sizes. Other files (PDFs, APKs and so on) are hidden.
+- **Folders:** open one to see its sub-folders first, then the files MACP can play, with thumbnails and sizes. Other files (PDFs, APKs and so on) are hidden.
 - **Playing:** tap a file to play it. The rest of the folder is queued after it.
 - **Going back:** Back goes up one folder.
 - **Hidden folders:** folders and files whose names start with a dot stay hidden unless you turn on **Show hidden files** in More.
-- **Add to Library:** the button at the top of any folder adds it to your Library. TG Player then sorts what's inside into movies and shows ([section 5](#5-library-tab-movies-and-shows)). Tap it again to take the folder out.
+- **Add to Library:** the button at the top of any folder adds it to your Library. MACP then sorts what's inside into movies and shows ([section 5](#5-library-tab-movies-and-shows)). Tap it again to take the folder out.
 
 ### Network stream
 
@@ -135,7 +135,7 @@ Tap **Network stream**, paste or type a link, then tap **Play** (or Go on the ke
 
 - **Links:** only `http://` and `https://` links work.
 - **Recent links:** the 8 most recent appear under **Recent**. Tap one to play it again.
-- **Download ahead:** for ordinary video files (MP4, MKV and similar), TG Player saves the file to storage as fast as your connection allows. It keeps going while you're paused and carries on after the app restarts. Seeking past what's been saved moves the download to that point. You can turn this off with **Download ahead to disk** in More.
+- **Download ahead:** for ordinary video files (MP4, MKV and similar), MACP saves the file to storage as fast as your connection allows. It keeps going while you're paused and carries on after the app restarts. Seeking past what's been saved moves the download to that point. You can turn this off with **Download ahead to disk** in More.
 - **Live streams** (HLS and DASH) use a large memory buffer instead.
 - **Flaky connections** are retried a few times before giving up.
 
@@ -156,17 +156,17 @@ Play straight from shared folders on a PC, a NAS, a router or another phone, wit
    - **Shared folder:** required for SMB (for example `Movies`). For FTP, FTPS and SFTP it's an optional **Folder**; leave it empty to start where the server puts you.
    - **User name:** leave it empty to log in as a guest (SMB) or anonymously (FTP). SFTP always needs a user name. For a Windows domain account, type `DOMAIN\user`.
    - **Password.**
-4. **Tap Connect.** TG Player connects before saving, so a wrong address or password shows up right away with a clear message, such as *Wrong user name or password*, *Access denied* or *This server doesn't allow guests; enter a user name*.
+4. **Tap Connect.** MACP connects before saving, so a wrong address or password shows up right away with a clear message, such as *Wrong user name or password*, *Access denied* or *This server doesn't allow guests; enter a user name*.
 
 **Using a drive:**
 - **Open it:** your drives are listed under **Network drives** as *type · user* (or *Guest*). Tap one to open it.
 - **Browse and play:** it works like a phone folder. Video files get thumbnails, and tapping a file queues the rest of the folder. If a folder can't be opened, **Try again** retries.
 - **Add to Library:** network folders can be added to the Library too.
-- **Remove a drive:** long-press it, then choose **Remove**. TG Player forgets the drive and its password and takes its folders out of the Library. Nothing on the drive is deleted.
+- **Remove a drive:** long-press it, then choose **Remove**. MACP forgets the drive and its password and takes its folders out of the Library. Nothing on the drive is deleted.
 
 **Security:**
 - **Passwords** stay in the app's private storage on your phone. They never appear in links or history.
-- **SFTP server keys:** TG Player remembers the server's key the first time you connect. If the key ever changes, it refuses to connect and tells you. Remove the drive and add it again only if you trust the change.
+- **SFTP server keys:** MACP remembers the server's key the first time you connect. If the key ever changes, it refuses to connect and tells you. Remove the drive and add it again only if you trust the change.
 
 ---
 
@@ -186,7 +186,7 @@ Until you add something, the tab shows *Your library is empty* with these steps.
 
 ### How files are recognised
 
-TG Player follows the same naming rules as Jellyfin:
+MACP follows the same naming rules as Jellyfin:
 
 - **Movies:** `Inception (2010).mkv`, or `Inception (2010)/inception-1080p.mkv`. The year can be in the file name or the folder name.
 - **Episodes:** `Show S01E02.mkv`, `Show 1x02.mkv`, `Show Season 1 Episode 2.mkv`, or numbered files inside `Show/Season 1/` (and `Specials` for season 0).
@@ -241,7 +241,7 @@ If TMDb picked the wrong title, tap **Fix match** on the page:
 1. Edit the title or year if needed and search.
 2. Tap the right result from TMDb's list.
 
-TG Player remembers your choice for that title.
+MACP remembers your choice for that title.
 
 ### Watched and unwatched
 
@@ -251,7 +251,7 @@ A video counts as **watched** once you've seen 95% of it. **Mark unwatched** for
 
 ## 6. Telegram
 
-TG Player turns your Telegram chats and channels into a streaming library: every video, video file and song, searchable, with resume, favourites and offline downloads. It uses Telegram's official library, TDLib. TG Player is an **unofficial** app and isn't made or endorsed by Telegram.
+MACP turns your Telegram chats and channels into a streaming library: every video, video file and song, searchable, with resume, favourites and offline downloads. It uses Telegram's official library, TDLib. MACP is an **unofficial** app and isn't made or endorsed by Telegram.
 
 Open it from **Browse → Telegram**.
 
@@ -266,12 +266,12 @@ Errors from Telegram appear under the form. Signing up for a new Telegram accoun
 
 ### Password lock (optional)
 
-You can lock the Telegram section of TG Player with its own password:
+You can lock the Telegram section of MACP with its own password:
 
 - **Setting it:** open the **account** icon (top right of Telegram Home or Library), then **Set a password**. It needs at least 4 characters.
-- **When it's asked:** every time you open Telegram in TG Player.
+- **When it's asked:** every time you open Telegram in MACP.
 - **Wrong tries:** after 5 wrong tries you have to wait 30 seconds. The wait doubles after each further miss, up to 15 minutes, and holds even if you restart the app.
-- **Forgot password?** logs you out of Telegram in TG Player, which also removes the lock. The password can't be recovered.
+- **Forgot password?** logs you out of Telegram in MACP, which also removes the lock. The password can't be recovered.
 - **Changing it:** **Change password** and **Remove password** are on the same account sheet.
 
 ### Account sheet
@@ -333,7 +333,7 @@ Each card shows the thumbnail, length (or size), a resume bar, and a music icon 
 
 ### Sponsored posts
 
-Telegram requires apps using its API to show its sponsored messages. In TG Player:
+Telegram requires apps using its API to show its sponsored messages. In MACP:
 
 - **Channel pages:** may show one **Sponsored** (or *Recommended*) card. Tapping it opens the sponsor's link. Links that leave Telegram ask first: *Open this link?*
 - **Channel videos:** while one plays, Telegram may show a small **Ad** box at the bottom left. You can close it (✕) after a short time. It isn't shown in picture-in-picture or for audio.
@@ -349,7 +349,7 @@ Watch your own Jellyfin media server, with your progress kept in step with every
 
 **Browse → Jellyfin** → enter the server **Address** (for example `192.168.1.20:8096`; `http://` is added for you), your **User name** and **Password**, then **Sign in**.
 
-- **What's stored:** TG Player keeps only a sign-in token, never your password.
+- **What's stored:** MACP keeps only a sign-in token, never your password.
 - **One server at a time.**
 
 ### Using it
@@ -365,7 +365,7 @@ Watch your own Jellyfin media server, with your progress kept in step with every
 ### Progress sync
 
 - **Resume:** you start where you left off in any Jellyfin app.
-- **Reporting back:** while you watch, TG Player tells the server your position about every 15 seconds, and again when you stop. The server marks an item played once you pass 90%.
+- **Reporting back:** while you watch, MACP tells the server your position about every 15 seconds, and again when you stop. The server marks an item played once you pass 90%.
 
 ### Skip intro and recap
 
@@ -383,7 +383,7 @@ One player for everything: phone files, links, network drives, Telegram and Jell
 
 - **Full screen:** the player fills the screen and keeps it on while playing. Rotating or switching to picture-in-picture doesn't interrupt playback.
 - **Songs:** audio files show their album art (or a placeholder), the title and the artist, and the controls stay on screen.
-- **Opening from other apps:** you can choose TG Player when you open a video, audio file or HLS/DASH stream from another app or file manager.
+- **Opening from other apps:** you can choose MACP when you open a video, audio file or HLS/DASH stream from another app or file manager.
 - **Errors explain themselves:** for example *Can't reach the server…*, *The file isn't there any more*, *This file format isn't supported, or the file is damaged* or *This phone can't decode this file's video or audio*.
 
 ### Gestures
@@ -424,7 +424,7 @@ One player for everything: phone files, links, network drives, Telegram and Jell
 
 **Subtitles are found automatically:**
 - **Beside the video:** a subtitle file next to a video on your phone or network drive loads by itself. It needs the same name as the video, optionally with a language tag: `movie.mkv` → `movie.srt`, `movie.en.srt`. On Android 11 and newer, Android hides subtitle files on the phone from apps that don't manage all files, so for videos on the phone use **Load subtitle file…** instead. Network drives aren't affected.
-- **Online:** when a video has no subtitles at all, TG Player can find one on **OpenSubtitles.com**, in your phone's language and then English. A message says *Subtitles found online*. Turn this off with **Find subtitles online** in More.
+- **Online:** when a video has no subtitles at all, MACP can find one on **OpenSubtitles.com**, in your phone's language and then English. A message says *Subtitles found online*. Turn this off with **Find subtitles online** in More.
 
 ### More options
 
@@ -468,7 +468,7 @@ A 10-band graphic equalizer for all sound in the player:
 - **Background play:**
   - **Music** keeps playing after you leave the player.
   - **Videos** pause when you leave, unless **Background play** is on.
-- **Notification and lock screen:** playback shows the usual media controls. Tapping the notification opens TG Player.
+- **Notification and lock screen:** playback shows the usual media controls. Tapping the notification opens MACP.
 - **Interruptions:** playback pauses when you unplug headphones, and makes way for calls and other apps' sound.
 
 ---
@@ -484,7 +484,7 @@ A 10-band graphic equalizer for all sound in the player:
 | Background play for videos | Off | Keep the sound going after leaving the player. |
 | Picture-in-picture on leave | On | Pressing Home while a video plays shrinks it to a small window. |
 | Find subtitles online | On | Look up subtitles on OpenSubtitles.com for videos that have none. |
-| Prefer FFmpeg audio decoder | Off | Use TG Player's built-in audio decoders before the phone's own. Turn on if some files have no sound. Applies the next time the player starts. |
+| Prefer FFmpeg audio decoder | Off | Use MACP's built-in audio decoders before the phone's own. Turn on if some files have no sound. Applies the next time the player starts. |
 
 ### Network streams
 
@@ -504,15 +504,15 @@ A 10-band graphic equalizer for all sound in the player:
 
 ### About
 
-The app version, the playback components it's built on (TDLib, Media3, FFmpeg), the notice that TG Player is unofficial and not made or endorsed by Telegram, and the TMDb credit (*This product uses the TMDB API but is not endorsed or certified by TMDB*).
+The app version, the playback components it's built on (TDLib, Media3, FFmpeg), the notice that MACP is unofficial and not made or endorsed by Telegram, and the TMDb credit (*This product uses the TMDB API but is not endorsed or certified by TMDB*).
 
 ---
 
 ## 10. Android TV
 
-<img src="images/tv-banner.png" width="320" alt="Android TV banner: the amber play mark and TG PLAYER">
+<img src="images/tv-banner.png" width="320" alt="Android TV banner: the amber play mark and MACP">
 
-- **Installing:** TG Player installs on Android TV and Google TV and appears in the TV's app row with its banner. No touchscreen is needed.
+- **Installing:** MACP installs on Android TV and Google TV and appears in the TV's app row with its banner. No touchscreen is needed.
 - **Remote, controls hidden:** **←/→** skip 10 seconds, **OK** plays or pauses, and **↑/↓** show the controls.
 - **Remote, controls showing:** the arrows move between buttons.
 - **Equalizer:** **↑/↓** change the selected band.
@@ -522,7 +522,7 @@ The app version, the playback components it's built on (TDLib, Media3, FFmpeg), 
 
 ## 11. Supported files and formats
 
-**Files TG Player lists and plays**
+**Files MACP lists and plays**
 
 - **Video:** MKV, MP4, M4V, AVI, MOV, WebM, TS, 3GP, FLV, WMV
 - **Audio:** MP3, M4A, AAC, FLAC, OGG, Opus, WAV, WMA, ALAC
@@ -530,9 +530,9 @@ The app version, the playback components it's built on (TDLib, Media3, FFmpeg), 
 
 **Video** plays with your phone's own decoders, so what plays depends on the phone. Most phones handle H.264, H.265/HEVC and VP9.
 
-**AV1** plays on every phone: TG Player uses the phone's AV1 decoder when it has one, and its own built-in **dav1d** decoder when it doesn't (common on Android 8 and 9). The built-in decoder runs on the processor, so very high resolutions may stutter on slower phones.
+**AV1** plays on every phone: MACP uses the phone's AV1 decoder when it has one, and its own built-in **dav1d** decoder when it doesn't (common on Android 8 and 9). The built-in decoder runs on the processor, so very high resolutions may stutter on slower phones.
 
-**Audio** uses the phone's decoders and, when those can't play a track, TG Player's built-in FFmpeg decoders. This covers formats phones often can't play:
+**Audio** uses the phone's decoders and, when those can't play a track, MACP's built-in FFmpeg decoders. This covers formats phones often can't play:
 - AC-3 and Enhanced AC-3 (E-AC-3);
 - plus MP3, FLAC, Opus, Vorbis, ALAC and PCM.
 
@@ -545,7 +545,7 @@ Being on the list doesn't guarantee a file plays: an unusual codec inside a fami
 ## 12. Your data and privacy
 
 - **Telegram:** your login and Telegram data stay in the app's private storage on the phone, and are never included in phone backups.
-- **Kept on the phone only:** watch history, favourites, watch-later lists and settings. TG Player has no account and no cloud sync. The one exception is Jellyfin, which reports your progress to **your own** server.
+- **Kept on the phone only:** watch history, favourites, watch-later lists and settings. MACP has no account and no cloud sync. The one exception is Jellyfin, which reports your progress to **your own** server.
 - **Saved logins:** network drive passwords and the Jellyfin sign-in token are kept in the app's private storage.
 - **Third-party services:**
   - **TMDb:** receives movie titles to look up details.
@@ -585,4 +585,4 @@ Being on the list doesn't guarantee a file plays: an unusual codec inside a fami
   - Old MPEG-1 `.mpg` files (Video CD era); MPEG-2 `.mpg` from DVDs and TV recorders plays.
   - RealMedia (`.rm`, `.rmvb`), Theora (`.ogv`), raw `.dts` files, and old Flash `.flv` that isn't H.264.
   - Codecs this phone has no decoder for, such as VC-1 or H.266.
-- **Files hidden in phone folders:** on Android 11 and newer, `.vob`, `.divx` and `.eac3` files don't appear in the phone's folders, because Android doesn't count them as media. Open them with **Open with → TG Player** from a file manager, or rename `.divx` to `.avi` and `.vob` to `.mpg`. They do show on network drives and in Telegram.
+- **Files hidden in phone folders:** on Android 11 and newer, `.vob`, `.divx` and `.eac3` files don't appear in the phone's folders, because Android doesn't count them as media. Open them with **Open with → MACP** from a file manager, or rename `.divx` to `.avi` and `.vob` to `.mpg`. They do show on network drives and in Telegram.

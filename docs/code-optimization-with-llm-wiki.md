@@ -1,9 +1,9 @@
-# Optimizing TG Player with the LLM_Tails Wiki
+# Optimizing MACP with the LLM_Tails Wiki
 
 How this project uses the LLM_Tails wiki (`wiki/`) to optimize code **efficiently
 and safely** — understanding before changing, smallest change that holds, every
 claim backed by a file:line, nothing invented. This doc is both the method and
-the concrete, ranked plan it produced for TG Player.
+the concrete, ranked plan it produced for MACP.
 
 ---
 
@@ -62,7 +62,7 @@ For each optimization, before editing:
    boundaries (network sources, subtitle/URL parsing), data-loss handling,
    security (`allowBackup=false`, secret masking), or accessibility.
 
-## 4. Ranked plan for TG Player
+## 4. Ranked plan for MACP
 
 Full detail and citations: `wiki/synthesis/optimization-targets.md`. Summary:
 

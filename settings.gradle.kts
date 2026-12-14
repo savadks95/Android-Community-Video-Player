@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TelegramPlayer"
+rootProject.name = "MACP"
 include(":app")

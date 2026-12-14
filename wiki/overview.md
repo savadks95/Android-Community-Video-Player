@@ -6,7 +6,7 @@ updated: 2026-12-02
 
 # Overview
 
-TG Player ("A Video Player by Android Community") is a video and music player
+MACP ("Malayalam Android Community Player") is a video and music player
 for Android phones and Android TV. One player, many sources:
 
 - **Phone storage** — every local video and song, Continue-watching + resume.
@@ -27,7 +27,7 @@ repeat, 0.5×–3× speed.
 
 ## Shape of the app
 
-- **Single-module** Android app, `app/`, applicationId `app.tgplayer`.
+- **Single-module** Android app, `app/`, applicationId `app.macp`.
 - **Kotlin + Jetpack Compose** (Material3) UI; **Media3/ExoPlayer** playback.
 - minSdk 26, targetSdk 37, ARM-only (`arm64-v8a` + `armeabi-v7a`).
 - Three OS components (see [[architecture]]): `MainActivity` (Compose shell),

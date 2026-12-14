@@ -1,6 +1,6 @@
 ---
 tags: [conventions]
-sources: [app/build.gradle.kts, app/src/main/java/app/tgplayer, README.md]
+sources: [app/build.gradle.kts, app/src/main/java/app/macp, README.md]
 updated: 2026-11-28
 ---
 
@@ -8,20 +8,20 @@ updated: 2026-11-28
 
 ## Package layout (`app/src/main/java/`)
 
-- `app.tgplayer` — app entry (`MainActivity`), `Telegram.kt`, `LoginScreen.kt`,
+- `app.macp` — app entry (`MainActivity`), `Telegram.kt`, `LoginScreen.kt`,
   `Secrets.kt`, `TdException`.
-- `app.tgplayer.player` — Media3 playback: activity, service, DataSources,
+- `app.macp.player` — Media3 playback: activity, service, DataSources,
   routing, caching, equalizer, cast, extractor, subtitles.
-- `app.tgplayer.ui` — Compose screens, navigation shell, theme, image widgets.
-- `app.tgplayer.data` — persistence (`Store`), `MediaLibrary`/`Library`,
+- `app.macp.ui` — Compose screens, navigation shell, theme, image widgets.
+- `app.macp.data` — persistence (`Store`), `MediaLibrary`/`Library`,
   `Settings`, `Jellyfin`, `Tmdb`, `Naming`, `TelegramLock`.
-- `app.tgplayer.local` — on-device media + LAN: `DropIt`, `NetworkDrives`,
+- `app.macp.local` — on-device media + LAN: `DropIt`, `NetworkDrives`,
   `ServerDiscovery`, `LocalMedia`.
 - `org.drinkless.tdlib` — **generated** TDLib bindings (`TdApi.java` ~164k
   lines). Do not hand-edit. `Client.java` is the TDLib client.
 - `androidx.media3.decoder.{av1,ffmpeg}` — custom Media3 renderers wrapping the
   bundled native decoders.
-- `app.tgplayer` under `src/debug/` — `DemoActivity` (debug-only).
+- `app.macp` under `src/debug/` — `DemoActivity` (debug-only).
 
 ## Style
 

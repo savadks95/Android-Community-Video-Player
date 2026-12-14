@@ -31,7 +31,7 @@ fun releaseProp(key: String): String =
     localProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: error("Missing $key in local.properties (release.storeFile is set)")
 
 // XOR-masks a secret so it ships as base64 noise in BuildConfig, not a readable string in the APK. Reversed by
-// app/src/main/java/app/tgplayer/Secrets.kt, which MUST keep the same bytes below and Base64.NO_WRAP.
+// app/src/main/java/app/macp/Secrets.kt, which MUST keep the same bytes below and Base64.NO_WRAP.
 // tails: obfuscation only — the mask ships in the APK too, so this slows a casual `strings`/scraper, it does not
 // stop a determined reverse-engineer. Real fix: the server proxy (tgplayer-offers.vercel.app). An empty key stays empty.
 val keyMask = intArrayOf(0x5A, 0x1C, 0x77, 0x29, 0x6B, 0x3E, 0x42, 0x11)
@@ -43,7 +43,7 @@ fun maskSecret(value: String): String {
 }
 
 android {
-    namespace = "app.tgplayer"
+    namespace = "app.macp"
     // Compose 1.13 (BOM 2026.11.01) needs compileSdk 37.1+
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
@@ -51,7 +51,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "app.tgplayer"
+        applicationId = "app.macp"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -64,7 +64,7 @@ android {
         buildConfigField("String", "SUBDL_API_KEY", "\"${maskSecret(subdlApiKey)}\"")
         buildConfigField("String", "TMDB_API_KEY", "\"${maskSecret(tmdbApiKey)}\"")
         // Known plaintext, masked the same way: Secrets' init unmasks it and fails fast if the two sides drift.
-        buildConfigField("String", "SECRET_CANARY", "\"${maskSecret("TGPlayer")}\"")
+        buildConfigField("String", "SECRET_CANARY", "\"${maskSecret("MACP")}\"")
     }
 
     buildFeatures {

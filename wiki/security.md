@@ -1,6 +1,6 @@
 ---
 tags: [security]
-sources: [app/src/main/AndroidManifest.xml, app/src/main/java/app/tgplayer/local/DropIt.kt, app/src/main/java/app/tgplayer/player/CastServer.kt, app/src/main/java/app/tgplayer/player/PlaybackService.kt, app/src/main/java/app/tgplayer/player/PlayerActivity.kt, app/src/main/java/app/tgplayer/data/Jellyfin.kt, app/src/main/java/app/tgplayer/data/SecretBox.kt, app/src/main/java/app/tgplayer/data/Settings.kt, app/build.gradle.kts]
+sources: [app/src/main/AndroidManifest.xml, app/src/main/java/app/macp/local/DropIt.kt, app/src/main/java/app/macp/player/CastServer.kt, app/src/main/java/app/macp/player/PlaybackService.kt, app/src/main/java/app/macp/player/PlayerActivity.kt, app/src/main/java/app/macp/data/Jellyfin.kt, app/src/main/java/app/macp/data/SecretBox.kt, app/src/main/java/app/macp/data/Settings.kt, app/build.gradle.kts]
 updated: 2026-12-02
 ---
 

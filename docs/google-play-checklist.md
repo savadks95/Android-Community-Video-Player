@@ -5,11 +5,11 @@ Answers for the Play Console forms, matching the code on the **Development** bra
 ## Store listing
 
 - **Privacy policy URL:** `https://github.com/savadks95/Android-Community-Video-Player/blob/main/docs/privacy-policy.md` (also linked in the app: More → About → Privacy policy).
-- **App name and icon:** keep "TG Player" and the amber play icon. Never use Telegram's name as the app name, its logo, or its blue paper plane.
+- **App name and icon:** keep "MACP" and its logo icon (the dark tile with the amber "M" mark). Never use Telegram's name as the app name, its logo, or its blue paper plane.
 - **Description** (Telegram's API terms, sections 2.2 and 3.2, require the first two points in the store description):
   - Open with "Unofficial app built on the Telegram API; not made or endorsed by Telegram." Put it in the short description too, so it's prominent, not buried.
   - State every way the app makes money: "Public Telegram channels show Telegram's sponsored messages." If a Deals tab, affiliate links or other ads are ever added, list them here as well.
-  - Say "TG Player doesn't host or provide any videos or music. Only play content you have the rights to." Never describe it as a way to get free movies, shows or music.
+  - Say "MACP doesn't host or provide any videos or music. Only play content you have the rights to." Never describe it as a way to get free movies, shows or music.
 - **Screenshots:** use your own videos, or clips you have the rights to. Don't show pirated movies or posters for films you don't own, and don't show adult or suggestive channels.
 
 ## Telegram API terms

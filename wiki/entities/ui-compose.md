@@ -1,10 +1,10 @@
 ---
 tags: [entity, ui, compose]
-sources: [app/src/main/java/app/tgplayer/ui, app/src/main/java/app/tgplayer/player/PlayerControls.kt, app/src/main/java/app/tgplayer/player/MusicPlayerScreen.kt]
+sources: [app/src/main/java/app/macp/ui, app/src/main/java/app/macp/player/PlayerControls.kt, app/src/main/java/app/macp/player/MusicPlayerScreen.kt]
 updated: 2026-11-27
 ---
 
-# UI / Compose (`app.tgplayer.ui` + player screens)
+# UI / Compose (`app.macp.ui` + player screens)
 
 Single-activity Jetpack Compose + Material3. **No Navigation component, no
 ViewModels, no Coil.** Plain Compose state + `produceState`/`collectAsState` over

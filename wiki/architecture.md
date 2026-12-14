@@ -1,6 +1,6 @@
 ---
 tags: [architecture]
-sources: [app/src/main/java/app/tgplayer/player, app/src/main/java/app/tgplayer/ui, app/src/main/java/app/tgplayer/data, app/src/main/java/app/tgplayer/local, app/src/main/AndroidManifest.xml]
+sources: [app/src/main/java/app/macp/player, app/src/main/java/app/macp/ui, app/src/main/java/app/macp/data, app/src/main/java/app/macp/local, app/src/main/AndroidManifest.xml]
 updated: 2026-11-27
 ---
 

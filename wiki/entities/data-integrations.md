@@ -1,10 +1,10 @@
 ---
 tags: [entity, data, integrations, tdlib]
-sources: [app/src/main/java/app/tgplayer/data, app/src/main/java/app/tgplayer/local, app/src/main/java/app/tgplayer/Telegram.kt, app/src/main/java/org/drinkless/tdlib/Client.java]
+sources: [app/src/main/java/app/macp/data, app/src/main/java/app/macp/local, app/src/main/java/app/macp/Telegram.kt, app/src/main/java/org/drinkless/tdlib/Client.java]
 updated: 2026-12-07
 ---
 
-# Data & integrations (`app.tgplayer.data` + `.local` + TDLib)
+# Data & integrations (`app.macp.data` + `.local` + TDLib)
 
 ## Persistence (three mechanisms by data type)
 

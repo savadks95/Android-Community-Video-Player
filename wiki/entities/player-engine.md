@@ -1,10 +1,10 @@
 ---
 tags: [entity, player, media3]
-sources: [app/src/main/java/app/tgplayer/player]
+sources: [app/src/main/java/app/macp/player]
 updated: 2026-12-07
 ---
 
-# Player engine (`app.tgplayer.player`)
+# Player engine (`app.macp.player`)
 
 Media3/ExoPlayer core. One player, owned by `PlaybackService`; `PlayerActivity`
 is a remote via `MediaController`. See [[architecture]].
@@ -36,7 +36,7 @@ is a remote via `MediaController`. See [[architecture]].
 - **EqualizerProcessor / AudioFx / EqualizerSheet** — 10-band RBJ peaking EQ as a
   `BaseAudioProcessor` in the sink; `AudioFx` holds the volatile `Eq` snapshot
   (swapped whole) + `LoudnessEnhancer` boost. Unit test:
-  `app/src/test/java/app/tgplayer/player/EqualizerProcessorTest.kt`.
+  `app/src/test/java/app/macp/player/EqualizerProcessorTest.kt`.
 - **CuelessMatroskaExtractor** — gives Cue-less MKVs a guessing seek map.
 - **CastServer / CastItemConverter / CastTracks** — per-session LAN HTTP server
   streaming phone-only sources to Chromecast; SRT→WebVTT on the fly.

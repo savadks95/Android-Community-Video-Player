@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/images/tv-banner.png" width="480" alt="TG Player">
+  <img src="docs/images/tv-banner.png" width="480" alt="MACP">
 </p>
 
-<p align="center"><b>A Video Player by Android Community</b></p>
+<p align="center"><b>Malayalam Android Community Player</b></p>
 
-TG Player is a video and music player for Android phones and Android TV. It puts everything you watch in one place, with one player:
+MACP is a video and music player for Android phones and Android TV. It puts everything you watch in one place, with one player:
 
 - **Your phone:** every video and song, with a Continue-watching home screen and resume where you left off.
 - **Telegram:** stream any video, video file or song from your chats and channels, with search, favourites, watch later and offline downloads.
@@ -47,6 +47,6 @@ The **[User guide](docs/user-guide.md)** covers every screen and setting:
 
 ---
 
-TG Player is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram. Movie and TV data comes from [TMDB](https://www.themoviedb.org); this product uses the TMDB API but is not endorsed or certified by TMDB.
+MACP is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram. Movie and TV data comes from [TMDB](https://www.themoviedb.org); this product uses the TMDB API but is not endorsed or certified by TMDB.
 
-TG Player doesn't host or provide any videos or music. It plays files on your phone, in your own Telegram chats and on servers you connect to. Only play content you have the rights to.
+MACP doesn't host or provide any videos or music. It plays files on your phone, in your own Telegram chats and on servers you connect to. Only play content you have the rights to.

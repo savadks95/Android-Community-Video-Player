@@ -1,6 +1,6 @@
 ---
 tags: [distribution, legal, licensing, codecs]
-sources: [app/src/main/jniLibs/arm64-v8a/libffmpegJNI.so, app/src/main/java/androidx/media3/decoder/ffmpeg, README.md, app/src/main/java/app/tgplayer/ui/SponsoredAds.kt]
+sources: [app/src/main/jniLibs/arm64-v8a/libffmpegJNI.so, app/src/main/java/androidx/media3/decoder/ffmpeg, README.md, app/src/main/java/app/macp/ui/SponsoredAds.kt]
 updated: 2026-11-28
 ---
 
@@ -110,7 +110,7 @@ https://core.telegram.org/api/obtaining_api_id.
   instead of the raw code. Not done (bigger, optional): let users enter their own api_id/hash
   as a fallback. Users' accounts on unofficial clients are "put under observation" by Telegram
   — a property of every third-party client, not fixable here.
-- **Trademark — compliant.** "TG Player" + amber play icon; terms only forbid the word
+- **Trademark — compliant.** "MACP" + amber play icon; terms only forbid the word
   "Telegram" in titles [verified]. "TG" is a common abbreviation; whether a reviewer reads it as
   Telegram branding is [uncertain] — renaming is the owner's call, not needed by the terms.
 - **Piracy misuse — mitigated.** No public channel search or discovery: `Library.kt`'s
@@ -122,7 +122,7 @@ https://core.telegram.org/api/obtaining_api_id.
   (API is free for free and non-free apps; station data has no stated licence [uncertain]). Repos reviewed for
   licence only, no code read: Traydio (MIT), tera (MIT), streborn (Apache-2.0 since v1.0.13, NOTICE must be shown
   if any code is used, name not licensed), owntone-server (GPL-2.0, incompatible with the proprietary Cast SDK). No
-  third-party notice needed. The Radio page credits Radio Browser and says TG Player doesn't host the streams.
+  third-party notice needed. The Radio page credits Radio Browser and says MACP doesn't host the streams.
   No record or download of streams (Play's IP policy names that as infringement). AAC streams decode with the
   phone's own decoders (the bundled FFmpeg has no AAC).
 
@@ -130,7 +130,7 @@ https://core.telegram.org/api/obtaining_api_id.
 
 - [x] FFmpeg built from source, LGPL enforced, AAC removed (`native/ffmpeg/build.sh`, 2026-11-28).
 - [x] Open-source licences screen + bundled notices + build check (2026-11-28).
-- [ ] Choose a licence for TG Player's own code and add `LICENSE` (needed for F-Droid).
+- [ ] Choose a licence for MACP's own code and add `LICENSE` (needed for F-Droid).
 - **F-Droid reproducible-build blockers (native blobs must build from source):**
   - [x] `libtdjni.so` — buildable from source via `native/tdlib/build.sh` (TDLib 1.8.70 @ `65497f3`,
         OpenSSL 3.5.9, Docker + NDK r28c). Not yet build-verified end to end; see [[dependencies]].

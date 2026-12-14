@@ -1,14 +1,14 @@
 # Overnight build: where things stand (20 Nov 2026)
 
-TG Player is installed on your phone. Open it and log in. Everything below the login works with
+MACP is installed on your phone. Open it and log in. Everything below the login works with
 sample data, but **nothing has run against a real Telegram account yet**, because that needs your
 phone number and login code. Your first login is the real test.
 
 ## Try it (5 minutes)
 
-1. Open **TG Player** and enter your phone number in international format (`+91…`).
+1. Open **MACP** and enter your phone number in international format (`+91…`).
 2. Enter the code Telegram sends (it arrives as a message in your Telegram app), then your
-   two-step password if you have one. A new device "TG Player" appears under Telegram → Devices.
+   two-step password if you have one. A new device "MACP" appears under Telegram → Devices.
 3. Check:
    - **Home**: "Fresh from your chats" should fill with the newest videos from all your chats.
    - **Chats**: pick a channel → Videos / Files (MKV, MP4… sent as files) / Music tabs, and search inside it.
@@ -37,7 +37,7 @@ UI: a dark "Cinema" theme (violet→cyan accent), floating pill tab bar, poster 
 resume bar, and a long-press action sheet. A debug-only demo screen shows the signed-in UI with sample
 data, so the UI can be checked without logging in:
 ```powershell
-D:\AndroidStudio\Sdk\platform-tools\adb.exe shell am start -n app.tgplayer/.DemoActivity
+D:\AndroidStudio\Sdk\platform-tools\adb.exe shell am start -n app.macp/.DemoActivity
 ```
 
 ## Decisions I made without you
@@ -66,14 +66,14 @@ D:\AndroidStudio\Sdk\platform-tools\adb.exe shell am start -n app.tgplayer/.Demo
 
 ## Where things are
 
-- Code: `app/src/main/java/app/tgplayer/` (`Telegram.kt` TDLib client, `data/` Telegram + SQLite,
+- Code: `app/src/main/java/app/macp/` (`Telegram.kt` TDLib client, `data/` Telegram + SQLite,
   `ui/` screens and theme, `player/` streaming player)
 - TDLib Java API + native lib: `app/src/main/java/org/drinkless/tdlib/`, `app/src/main/jniLibs/arm64-v8a/`
 - Build from a terminal: `.\gradlew.bat assembleDebug` in this folder (or open the folder in Android Studio)
 
 ## 21 Nov: VLC/MX-style player
 
-TG Player is now a general media player; Telegram is one source inside it.
+MACP is now a general media player; Telegram is one source inside it.
 
 - **Tabs:** Video (every video by folder, Continue watching), Music (all songs, search, shuffle),
   Browse (Telegram, Network stream, and a file manager over internal storage / SD cards), More (settings).
@@ -83,7 +83,7 @@ TG Player is now a general media player; Telegram is one source inside it.
   lock, aspect (Fit/Zoom/Stretch), rotation, PiP (auto on Home), audio/subtitle tracks, external
   subtitle files and auto-loaded `movie.srt` next to `movie.mkv`, subtitle size, speed 0.5–3×,
   sleep timer, A-B repeat, equalizer presets, volume boost, media info, background play,
-  next/previous through the folder, "Open with TG Player" from other apps.
+  next/previous through the folder, "Open with MACP" from other apps.
 - **Network streams:** the playing link downloads to disk as fast as the connection allows and keeps
   going while paused; seeking past the downloaded part moves the download (`StreamCache.kt`,
   `HttpStreamDataSource.kt`). HLS/DASH use a large memory buffer (15 min, heap-capped).
