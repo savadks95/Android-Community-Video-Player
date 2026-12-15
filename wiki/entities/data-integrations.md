@@ -57,12 +57,16 @@ updated: 2026-12-07
   [[lan-mdns]] memory). MediaStore writes to `Download/Drop It`. Sends local
   (`file://` / content) **and** network files; `describe`/`send` branch on scheme
   and read network sources via `NetworkDrives.sizeOf`/`openInput`.
-- **Cloud files (SAF)** — `CloudFiles` (`.local`): files the user picks from Google Drive
-  and other providers through the system picker (`ActivityResultContracts.OpenMultipleDocuments`),
-  with a persisted read grant (`takePersistableUriPermission`). Kept as `content://` URI + name
-  in `Settings.driveFilesJson`; played through Media3's `DefaultDataSource` like any content URI
-  (`RoutingDataSource` `else` branch). No OAuth/account/API key — deliberately the free path;
-  in-app folder browsing would need the restricted `drive.readonly` scope + Google verification/CASA.
+- **Cloud files (SAF)** — `CloudFiles` (`.local`): the Browse row "Cloud Drive" (`DriveScreen`)
+  lists the device's cloud apps via `CloudFiles.providers()` — `queryIntentContentProviders`
+  for `DOCUMENTS_PROVIDER` (needs the manifest `<queries>` entry on API 30+), each provider's
+  roots queried via `DocumentsContract.buildRootsUri`, dropping `FLAG_LOCAL_ONLY` roots and the
+  four AOSP local authorities so only real clouds remain. Tapping one launches the picker with
+  `EXTRA_INITIAL_URI` set to that root (`CloudFiles.pickIntent` + `StartActivityForResult`).
+  Picked files take a persisted read grant (`takePersistableUriPermission`), kept as `content://`
+  URI + name in `Settings.driveFilesJson`; played through Media3's `DefaultDataSource` like any
+  content URI (`RoutingDataSource` `else` branch). No OAuth/account/API key — deliberately the free
+  path; in-app folder browsing would need the restricted `drive.readonly` scope + Google verification/CASA.
 
 ## Threading invariants
 

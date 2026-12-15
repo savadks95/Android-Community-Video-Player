@@ -676,7 +676,7 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
             ) { IconTile(Icons.Rounded.Dns, Brush.linearGradient(listOf(Color(0xFFAA5CC3), Color(0xFF00A4DC)))) }
         }
         item {
-            ListRow("Google Drive", "Play videos and music from your cloud storage", { if (Settings.driveNoticeAck) drive = true else driveNotice = true }) {
+            ListRow("Cloud Drive", "Open your cloud apps — Drive, OneDrive, Dropbox…", { if (Settings.driveNoticeAck) drive = true else driveNotice = true }) {
                 IconTile(Icons.Rounded.Cloud, Brush.linearGradient(listOf(Color(0xFF1FA463), Color(0xFFFFCF34))))
             }
         }
@@ -703,8 +703,8 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
     if (driveNotice) DismissibleNotice(
-        "Before you use Google Drive",
-        "MACP plays videos and music you pick from Google Drive and other cloud apps through Android's own file picker. It's an independent app — please follow each service's terms of use. We can't take responsibility for any account issues, data loss or charges that come from accessing your cloud files.",
+        "Before you use Cloud Drive",
+        "MACP plays videos and music you pick from your cloud apps (Drive, OneDrive, Dropbox…) through Android's own file picker. It's an independent app — please follow each service's terms of use. We can't take responsibility for any account issues, data loss or charges that come from accessing your cloud files.",
         "I Agree",
         onConfirm = { dont -> if (dont) Settings.driveNoticeAck = true; driveNotice = false; drive = true },
         onCancel = { driveNotice = false },

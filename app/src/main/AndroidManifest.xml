@@ -17,6 +17,15 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- Android 11+ package visibility: see the device's document providers so Cloud Drive can list the
+         installed cloud apps (Drive, OneDrive, Dropbox…). Discovery only — opening still goes through the
+         system file picker, which already grants access per file. -->
+    <queries>
+        <intent>
+            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+        </intent>
+    </queries>
+
     <!-- Android TV: runs on the remote (no touch screen needed) and shows in the TV launcher. -->
     <uses-feature
         android:name="android.software.leanback"

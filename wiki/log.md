@@ -3,6 +3,19 @@
 Append-only history of wiki updates. Past entries are never edited; correct with
 a new entry.
 
+## [2026-12-15] feature | "Cloud Drive" lists the device's cloud apps
+
+Renamed the Browse "Google Drive" row to "Cloud Drive" and changed `DriveScreen` to enumerate the
+installed cloud document providers instead of jumping straight to a generic picker. `CloudFiles.providers()`
+(suspend, `Dispatchers.IO`) uses `queryIntentContentProviders(DOCUMENTS_PROVIDER)` + `DocumentsContract`
+roots, keeping non-`FLAG_LOCAL_ONLY` roots minus the four AOSP local authorities (externalstorage/downloads/
+media/mtp). Tapping an app opens the SAF picker jumped into it (`EXTRA_INITIAL_URI` via `pickIntent` +
+`StartActivityForResult`); still no OAuth. Added a manifest `<queries>` for `DOCUMENTS_PROVIDER` (required
+for the enumeration to return anything on API 30+). `assembleDebug` green; installed to device (A142).
+Device-only to verify: the list shows the real cloud apps, `EXTRA_INITIAL_URI` actually lands in the chosen
+provider (it's a hint — support varies), and no local-storage roots leak in. `tails:` "cloud" is a heuristic
+(see data-integrations). Not committed; branch CodeOptimization.
+
 ## [2026-12-14] rebrand | TG Player → MACP (Malayalam Android Community Player)
 
 Full rebrand, verified by `assembleDebug` + `testDebugUnitTest` (both green).
