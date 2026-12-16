@@ -25,3 +25,5 @@ vercel.json
 supabase/
 .supabase/
 offers-admin/
+# design-taste-frontend skill: working files (direction sheet, screenshots)
+.taste-skill/

@@ -648,3 +648,12 @@ before. See [[data-integrations]]. Tests: `IptvPlaylistTest` (2); real list pars
 - Player error card: cleared on `onPlayerErrorChanged(null)` (Play after an error re-prepares), and has a
   close button. `ERROR_CODE_BEHIND_LIVE_WINDOW` (live stream stalled past its window) now rejoins the live
   edge (`seekToDefaultPosition()` + `prepare()`) instead of showing an error.
+
+## [2026-12-16] feature | Website in `website/`
+
+A static landing page and privacy-policy page for MACP, built in this repo so it shares the wiki. No build
+step and no database (downloads go to GitHub `releases/latest`; Supabase not needed). Concept: the app's
+sources as channels on a pixel-art TV pinned beside a TV-guide listing; the remote, digit keys and scrolling
+tune it. Pixel art comes from `website/tools/sprites.mjs` (writes `img/*.svg`). `privacy.html` is converted
+from `docs/privacy-policy.md`, so the two must change together. Checked with the design skill's inspector at
+1440/768/390 (0 FAIL; brand violet/cream and the illustration-only imagery allowed on purpose). See [[website]].

@@ -36,6 +36,8 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
   (release signing key).
 - [[licensing-patent-risk]] — patent-pool audio decoders in the bundled FFmpeg
   (AC-3/E-AC-3 kept; dca/truehd/mlp + AAC dropped), FFmpeg LGPL, attribution, Telegram ToS.
+- [[website]] — the public site in `website/`: static pages on Vercel, the pixel-TV concept,
+  generated sprites, the privacy-policy page Play needs.
 
 ## Related (project memory)
 
