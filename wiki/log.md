@@ -16,6 +16,14 @@ Device-only to verify: the list shows the real cloud apps, `EXTRA_INITIAL_URI` a
 provider (it's a hint — support varies), and no local-storage roots leak in. `tails:` "cloud" is a heuristic
 (see data-integrations). Not committed; branch CodeOptimization.
 
+## [2026-12-16] rebrand follow-up | LogoMark now renders the MACP logo
+
+The 2026-12-14 rebrand swapped only the launch intro; `ui/Components.kt` `LogoMark` still drew the old
+amber play-disc, so it showed on the login screen (`LoginScreen` 64.dp) and screen headers (`LocalScreens`
+22.dp). `LogoMark` now renders `drawable/splash_logo` fit to its `size` box, so every in-app brand mark is
+the new logo in one place. Verified by `assembleDebug`. (The Android-TV `tv_banner` drawable is a separate
+marketing asset, not redrawn here.)
+
 ## [2026-12-14] rebrand | TG Player → MACP (Malayalam Android Community Player)
 
 Full rebrand, verified by `assembleDebug` + `testDebugUnitTest` (both green).
@@ -610,3 +618,33 @@ Three history/privacy changes:
   marked finished (position = duration) and leaves the list.
 
 assembleDebug green; installed to phone A142. Not committed; branch CodeOptimization.
+
+## [2026-12-15] feature | Save as audio, Cut, DLNA casting, Locker
+
+Added the four UPlayer-comparison features judged worth having (tag editor and media server skipped):
+- **Save as audio / Cut** (`local/MediaTools.kt`, `ui/MediaToolsUi.kt`): Media3 Transformer, output .m4a/.mp4
+  filed in Music/MACP or Movies/MACP through MediaStore. New dependency `media3-transformer`; its Guava
+  annotation jars credited in the notices. See [[media-tools]].
+- **DLNA casting** (`player/Dlna.kt`, `DlnaButton.kt`): SSDP (multicast + /24 unicast) discovery, AVTransport
+  `SimpleBasePlayer` swapped in as the MediaSession's player. CastServer gained DLNA headers; `castMimeOf`
+  and `lanAddress` shared. See [[player-engine]].
+- **Locker** (`local/Locker.kt`, `ui/LockerScreen.kt`): app-private storage behind the screen lock, copy-then-
+  system-delete moves, no history. New `USE_BIOMETRIC` permission. See [[media-tools]].
+Tests: `DlnaTest` (5), `MediaToolsTest` (2) green. Device behaviour not yet tested. Branch MediaTools, uncommitted.
+
+## [2026-12-16] fix | IPTV channel lists in Network stream
+
+Free-TV/IPTV's `playlist.m3u8` failed with Media3's "Input does not start with the #EXTM3U header": its
+`#EXTM3U` line carries `x-tvg-url="…"`, and `HlsPlaylistParser.checkPlaylistHeader` wants a line break right
+after the tag. The file is also not one stream but 2,190 channels. `data/IptvPlaylist.kt` now reads .m3u/.m3u8
+links from the sheet first and shows the channels (search by name/group); real HLS (any `#EXT-X-` tag) plays as
+before. See [[data-integrations]]. Tests: `IptvPlaylistTest` (2); real list parsed to 2,181 http channels.
+
+## [2026-12-16] fix | Channel picker Back, stuck player errors
+
+- Back from a channel now lands on the channel list: the sheet stays open under the player, and its state
+  (`network`, list URL, filter) is `rememberSaveable` because MainActivity (no `configChanges`) is recreated
+  after a landscape video. `IptvPlaylist.cached` restores the parsed list without a second download.
+- Player error card: cleared on `onPlayerErrorChanged(null)` (Play after an error re-prepares), and has a
+  close button. `ERROR_CODE_BEHIND_LIVE_WINDOW` (live stream stalled past its window) now rejoins the live
+  edge (`seekToDefaultPosition()` + `prepare()`) instead of showing an error.

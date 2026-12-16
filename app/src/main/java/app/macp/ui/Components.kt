@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,9 +61,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.macp.R
 import app.macp.data.ChatItem
 import app.macp.data.ChatKind
 import app.macp.data.MediaItem
@@ -129,12 +132,14 @@ fun GradientPlaceholder(seed: String, kind: MediaKind) {
     }
 }
 
-/** App mark: a disc of projector amber with an ink play glyph. */
+/** App mark: the MACP logo, fit within a [size]×[size] box. */
 @Composable
 fun LogoMark(size: Dp = 44.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(Cinema.AccentFill), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(size * 0.62f), tint = Cinema.OnAccent)
-    }
+    Image(
+        painterResource(R.drawable.splash_logo),
+        contentDescription = null,
+        modifier = Modifier.size(size),
+    )
 }
 
 /** Muted screening-room pairs (plum, velvet, teal, ember, dusk, moss) so placeholders sit quietly on the velvet. */
