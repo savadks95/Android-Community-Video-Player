@@ -1,43 +1,37 @@
-// MACP website: the channel TV, the player tabs, the install choice and section entrances.
+// MACP website: the source tablet, the player tabs, the install choice and section entrances.
 // Everything here is enhancement: without the script the guide, the panes and the steps still read in full.
 document.documentElement.classList.add('js');
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---- The TV. Channel n shows img/tv-<pic>.svg; its name and line come from the guide row, so they can't drift apart.
+// ---- The tablet. Source n shows img/screen-<pic>.svg; its name and line come from the guide row, so they can't drift apart.
 const PICS = ['idle', 'phone', 'cloud', 'library', 'telegram', 'web', 'iptv', 'network', 'jellyfin'];
-const screen = document.querySelector('.tv-screen');
-const pic = document.getElementById('tv-pic');
-const osd = document.getElementById('tv-osd');
+const screen = document.querySelector('.tablet-screen');
+const pic = document.getElementById('screen-pic');
+const osd = document.getElementById('screen-osd');
 const run = document.getElementById('now-run');
 const rows = [...document.querySelectorAll('.listing li[data-ch]')];
 const keys = [...document.querySelectorAll('.remote [data-tune]')];
-PICS.forEach(p => { new Image().src = `img/tv-${p}.svg`; });
-new Image().src = 'img/tv-static.svg';
+PICS.forEach(p => { new Image().src = `img/screen-${p}.svg`; });
 
 let current = 0;
-let flip;
 function tune(n) {
   if (n === current || !PICS[n]) return;
   current = n;
   const row = rows.find(r => r.dataset.ch === String(n));
   const name = row ? row.querySelector('.name').textContent : 'Hello';
-  const line = row ? row.querySelector('p').textContent : 'Pick a channel.';
-  clearTimeout(flip);
-  pic.src = 'img/tv-static.svg';
-  flip = setTimeout(() => {
-    pic.src = `img/tv-${PICS[n]}.svg`;
-    pic.alt = `Channel ${n}: ${name}`;
-  }, reduced ? 0 : 160);
+  const line = row ? row.querySelector('p').textContent : 'Pick a source.';
+  pic.src = `img/screen-${PICS[n]}.svg`;
+  pic.alt = `Playing from ${name}`;
   screen.classList.remove('tuning'); void screen.offsetWidth; screen.classList.add('tuning');
-  osd.textContent = `CH ${n} · ${name}`;
+  osd.textContent = `MACP · ${name}`;
   run.textContent = `Now playing: ${name}. ${line}`;
   keys.forEach(k => k.setAttribute('aria-pressed', String(k.dataset.tune === String(n))));
   rows.forEach(r => r.classList.toggle('on', r === row));
 }
 keys.forEach(k => k.setAttribute('aria-pressed', 'false'));
 
-// Until someone touches the remote, the TV flips through the channels by itself while the hero is in view.
+// Until someone touches the keys, the tablet flips through the sources by itself while the hero is in view.
 let auto = !reduced;
 let autoTimer;
 const stopAuto = () => { auto = false; clearInterval(autoTimer); };
@@ -57,7 +51,7 @@ new IntersectionObserver(([en]) => {
   if (en.isIntersecting && auto) autoTimer = setInterval(() => tune(current % 8 + 1), 2600);
 }, { threshold: 0.4 }).observe(hero);
 
-// While the TV is pinned beside the guide, the row crossing the middle of the screen tunes it.
+// While the tablet is pinned beside the guide, the row crossing the middle of the screen switches it.
 const pinned = matchMedia('(min-width: 961px)');
 const rowWatch = new IntersectionObserver(entries => {
   if (!pinned.matches) return;
@@ -115,7 +109,7 @@ sections.forEach(s => {
   // Top-level parts only (not the guide's rows inside the sheet), staggered 70ms apart.
   const own = [];
   for (const el of s.querySelectorAll(parts)) {
-    if (!el.closest('.ov, .stage-tv, .screen') && !own.some(o => o.contains(el))) own.push(el);
+    if (!el.closest('.ov, .stage-device, .screen') && !own.some(o => o.contains(el))) own.push(el);
   }
   own.forEach((el, i) => { el.dataset.rise = ''; el.style.setProperty('--d', `${Math.min(i, 8) * 70}ms`); });
   rise.observe(s);

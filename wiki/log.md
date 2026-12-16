@@ -657,3 +657,18 @@ sources as channels on a pixel-art TV pinned beside a TV-guide listing; the remo
 tune it. Pixel art comes from `website/tools/sprites.mjs` (writes `img/*.svg`). `privacy.html` is converted
 from `docs/privacy-policy.md`, so the two must change together. Checked with the design skill's inspector at
 1440/768/390 (0 FAIL; brand violet/cream and the illustration-only imagery allowed on purpose). See [[website]].
+
+## [2026-12-16] change | Website recoloured to navy and cornflower blue
+
+Owner asked to follow the colour pattern of their pixel-garden reference: navy ink and cornflower/sky blues
+on off-white instead of the logo's gold and violet. Tokens in `website/css/site.css` renamed to match
+(`--blue`, `--sky`, `--accent`…), sprite palette in `website/tools/sprites.mjs` swapped and `img/*.svg`
+regenerated, primary buttons now dark blue with paper text. Inspector at 1440/768/390: 0 FAIL. See [[website]].
+
+## [2026-12-16] change | Website: the TV becomes a tablet
+
+Owner asked to replace the hero TV with a phone or tablet. A landscape tablet was chosen because the existing
+26×19 screen pictures fit its screen unchanged. `tools/sprites.mjs` draws `tablet.svg` (slim bezel, rounded
+corners, side camera, no stand: with a stand it read as a desktop monitor); screen sprites renamed `tv-*` →
+`screen-*`; the TV-only static flash and CRT scanlines removed; copy now says sources instead of channels.
+The on-screen label is screen-reader-only (the Now playing bar shows the name). Inspector: 0 FAIL. See [[website]].

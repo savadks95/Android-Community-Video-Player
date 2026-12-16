@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MACP — every source, one player</title>
   <meta name="description" content="MACP is a free video and music player for Android and Android TV. It plays your phone, Telegram chats and channels, home network drives, Jellyfin, cloud drives and web streams in one player.">
-  <meta name="theme-color" content="#221A3D">
+  <meta name="theme-color" content="#1B2B5E">
   <meta property="og:title" content="MACP — every source, one player">
   <meta property="og:description" content="A free video and music player for Android: phone, Telegram, home network, Jellyfin and the web, in one player.">
   <meta property="og:image" content="img/logo.webp">
@@ -33,7 +33,7 @@
   </header>
 
   <main id="main">
-    <!-- The TV is pinned beside the hero and the channel guide: the guide's rows tune it as they pass. -->
+    <!-- The tablet is pinned beside the hero and the source guide: the guide's rows switch it as they pass. -->
     <div class="stage">
       <div class="stage-text">
         <section class="hero" aria-labelledby="hero-title">
@@ -61,7 +61,7 @@
         <section class="guide" id="plays" aria-labelledby="plays-title">
           <div class="sheet">
             <h2 id="plays-title">What it plays</h2>
-            <p class="sheet-note">Eight channels, one remote. Press a number, or scroll, to tune the TV.</p>
+            <p class="sheet-note">Eight sources, one player. Press a number, or scroll, to switch the tablet.</p>
 
             <h3>On your phone</h3>
             <ol class="listing">
@@ -94,32 +94,32 @@
         </section>
       </div>
 
-      <aside class="stage-tv" aria-label="Channel remote">
-        <div class="tv-wrap">
-          <p class="bubble" lang="ml">നമസ്കാരം! <span lang="en">Pick a channel</span></p>
-          <img class="tv-cat" src="img/cat.svg" alt="" width="72" height="36">
-          <img class="tv-zz" src="img/zz.svg" alt="" width="21" height="24">
-          <div class="tv">
-            <div class="tv-screen">
-              <img id="tv-pic" src="img/tv-idle.svg" alt="The TV smiles, waiting for a channel" width="208" height="152">
-              <p class="osd" id="tv-osd" aria-live="polite">CH 0 · Hello</p>
+      <aside class="stage-device" aria-label="Source picker">
+        <div class="tablet-wrap">
+          <p class="bubble" lang="ml">നമസ്കാരം! <span lang="en">Pick a source</span></p>
+          <img class="tablet-cat" src="img/cat.svg" alt="" width="72" height="36">
+          <img class="tablet-zz" src="img/zz.svg" alt="" width="21" height="24">
+          <div class="tablet">
+            <div class="tablet-screen">
+              <img id="screen-pic" src="img/screen-idle.svg" alt="The tablet smiles, waiting for a source" width="208" height="152">
+              <p class="osd" id="screen-osd" aria-live="polite">MACP · Hello</p>
             </div>
-            <img class="tv-body" src="img/tv.svg" alt="" width="384" height="360">
+            <img class="tablet-body" src="img/tablet.svg" alt="" width="272" height="224">
           </div>
         </div>
         <div class="now" aria-hidden="true">
           <img src="img/cassette.svg" alt="" width="32" height="20">
           <p><span class="now-run" id="now-run">Now playing: your movies, your music, from everywhere · Thanks for visiting!</span></p>
         </div>
-        <div class="remote" role="group" aria-label="Channels">
-          <button type="button" data-tune="1" aria-label="Channel 1, Phone storage">1</button>
-          <button type="button" data-tune="2" aria-label="Channel 2, Cloud drives">2</button>
-          <button type="button" data-tune="3" aria-label="Channel 3, Library">3</button>
-          <button type="button" data-tune="4" aria-label="Channel 4, Telegram">4</button>
-          <button type="button" data-tune="5" aria-label="Channel 5, Web links">5</button>
-          <button type="button" data-tune="6" aria-label="Channel 6, IPTV lists">6</button>
-          <button type="button" data-tune="7" aria-label="Channel 7, Network drives">7</button>
-          <button type="button" data-tune="8" aria-label="Channel 8, Jellyfin">8</button>
+        <div class="remote" role="group" aria-label="Sources">
+          <button type="button" data-tune="1" aria-label="Source 1, Phone storage">1</button>
+          <button type="button" data-tune="2" aria-label="Source 2, Cloud drives">2</button>
+          <button type="button" data-tune="3" aria-label="Source 3, Library">3</button>
+          <button type="button" data-tune="4" aria-label="Source 4, Telegram">4</button>
+          <button type="button" data-tune="5" aria-label="Source 5, Web links">5</button>
+          <button type="button" data-tune="6" aria-label="Source 6, IPTV lists">6</button>
+          <button type="button" data-tune="7" aria-label="Source 7, Network drives">7</button>
+          <button type="button" data-tune="8" aria-label="Source 8, Jellyfin">8</button>
         </div>
       </aside>
 

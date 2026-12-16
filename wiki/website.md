@@ -27,17 +27,22 @@ with the app. Static HTML, CSS and one script: no build step, no framework, no d
 
 ## Concept and parts
 
-MACP's sources are channels on a pixel-art TV. The hero's TV is pinned beside the channel guide on desktop
-(`position: sticky`); the remote keys, digit keys 1–8 and the guide row crossing mid-screen tune it
-(`js/site.js`, IntersectionObserver). The channel name and line on the TV come from the guide rows, so the
-two can't drift apart. Kerala touches: coconut palms, a houseboat on the backwaters, a Malayalam greeting.
+MACP's eight sources play on a pixel-art tablet (held landscape, a cat asleep on top). It is pinned beside the
+TV-listings-style source guide on desktop (`position: sticky`); the number keys under it, digit keys 1–8 and
+the guide row crossing mid-screen switch it (`js/site.js`, IntersectionObserver). The source name on the
+Now playing bar comes from the guide rows, so the two can't drift apart. The tablet replaced an earlier TV
+(owner's call, 2026-12-16). Kerala touches: coconut palms, a houseboat on the backwaters, a Malayalam greeting.
+Primary buttons are dark blue with paper text; the accent (cornflower) marks the tuned key, selected tab and
+EQ bars.
 
 - **Pixel art** is generated, not hand-edited: `node website/tools/sprites.mjs` writes every `img/*.svg`
-  (TV, nine screens, static, palms, houseboat, cat, cassette, wordmark, the backwaters "film"). The TV's
-  transparent screen is x 7..32, y 17..35 of a 48×45 canvas; `.tv-screen` in `css/site.css` uses those
-  numbers as percentages, so move both together.
-- **Brand colours** are the logo's gold over deep violet, repeated as the `C` map in `sprites.mjs` and the
-  tokens at the top of `site.css`.
+  (tablet, nine `screen-*` pictures, palms, houseboat, cat, cassette, wordmark, the backwaters "film"). The
+  tablet's transparent screen is x 4..29, y 5..23 of a 34×28 canvas; `.tablet-screen` in `css/site.css`
+  uses those numbers as percentages, so move both together. Every `screen-*` sprite is exactly 26×19.
+- **Colours** follow the owner's chosen reference: navy ink and cornflower/sky blues on off-white, a
+  two-colour print look (the logo image keeps its own gold and violet). They live in three places that must
+  move together: the `C` map in `sprites.mjs`, the tokens at the top of `site.css`, and three `%23…` hex
+  fills inside the CSS's inline SVG patterns (sheet and slip zigzags, water ripples).
 - **Type:** Jersey 10 (display) + Rubik (text) from Google Fonts. Pixelify Sans was tried first and
   dropped: its bold "C" reads as "O" ("MAOP"), its "5" as "S".
 - **Player fragment** (`.plate`, `data-ui`) is drawn in HTML, not a screenshot. Swap in real screenshots

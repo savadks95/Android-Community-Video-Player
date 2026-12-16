@@ -6,19 +6,19 @@ import { fileURLToPath } from 'node:url';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'img');
 
-// Brand colours (MACP logo: amber gold over deep violet). Same values as the tokens in css/site.css.
+// Navy and cornflower blues on off-white. Same values as the tokens in css/site.css.
 const C = {
-  k: '#221A3D', // ink
-  n: '#1A1430', // night (screen glass)
-  s: '#2E2550', // screen shade
-  v: '#4B3D7E', // violet
-  m: '#6E5FA8', // violet light
-  l: '#BDB2E3', // lavender
-  p: '#E9E4F7', // lavender pale
-  g: '#F2B630', // gold
-  y: '#FFD966', // gold light
-  o: '#C98A12', // gold dark
-  w: '#FFFCF4', // paper
+  k: '#1B2B5E', // ink (navy)
+  n: '#172756', // night (screen glass)
+  s: '#22356B', // screen shade
+  v: '#2F4C8F', // blue
+  m: '#4A68AE', // blue light
+  l: '#A8BDE8', // sky
+  p: '#E2E9F7', // sky pale
+  g: '#7C9DE0', // cornflower (accent)
+  y: '#C2D3F3', // cornflower light
+  o: '#4F6DB3', // cornflower dark
+  w: '#FFFEFA', // paper
 };
 
 function canvas(w, h, bg) {
@@ -83,27 +83,20 @@ function toSvg(cv, label) {
 const sprites = {};
 const add = (name, label, cv) => { sprites[name] = { label, cv }; };
 
-// ---- The TV. Its screen (x 7..32, y 17..35, 26×19 px) is left transparent; the page puts the channel behind it.
-// css/site.css .tv-screen uses these numbers as percentages of the 48×45 canvas.
+// ---- The tablet, held landscape. Its screen (x 4..29, y 5..23, 26×19 px) is left transparent; the page puts the
+// source behind it. css/site.css .tablet-screen uses these numbers as percentages of the 34×28 canvas.
 {
-  const c = canvas(48, 45);
-  c.line(13, 2, 22, 10, 'k'); c.line(35, 2, 26, 10, 'k');
-  c.disc(13, 2, 1, 'g'); c.disc(35, 2, 1, 'g');
-  c.rect(19, 9, 10, 4, 'k'); c.rect(20, 10, 8, 2, 'm');
-  c.rect(3, 12, 42, 30, 'k'); c.rect(2, 13, 44, 28, 'k');
-  c.rect(4, 13, 40, 28, 'v'); c.rect(3, 14, 42, 26, 'v');
-  c.rect(5, 14, 37, 1, 'm'); c.rect(3, 15, 1, 22, 'm');
-  c.rect(5, 15, 30, 23, 'k');
-  c.rect(7, 17, 26, 19, null);
-  for (const [x, y] of [[7, 17], [32, 17], [7, 35], [32, 35]]) c.set(x, y, 'k');
-  c.disc(40, 20, 2, 'g'); c.set(40, 20, 'o'); c.set(39, 19, 'y');
-  c.disc(40, 27, 2, 'g'); c.set(40, 27, 'o'); c.set(39, 26, 'y');
-  for (const y of [32, 34, 36]) c.rect(37, y, 6, 1, 'k');
-  c.rect(8, 41, 5, 3, 'k'); c.rect(35, 41, 5, 3, 'k');
-  add('tv', 'A pixel-art television', c);
+  const c = canvas(34, 28);
+  c.rect(6, 1, 4, 1, 'k'); c.rect(23, 1, 3, 1, 'k'); // power and volume keys on the top edge
+  c.rect(3, 2, 28, 25, 'k'); c.rect(2, 3, 30, 23, 'k'); c.rect(1, 4, 32, 21, 'k'); // outline, rounded corners
+  c.rect(3, 3, 28, 23, 'v'); c.rect(2, 4, 30, 21, 'v'); // slim bezel
+  c.rect(5, 3, 22, 1, 'm'); // light along the top edge
+  c.rect(4, 5, 26, 19, null);
+  c.set(2, 14, 'l'); // camera, on the side as the tablet is held landscape
+  add('tablet', 'A pixel-art tablet', c);
 }
 
-// ---- Channels: each fills the TV screen exactly (26×19).
+// ---- Sources: each fills the tablet's screen exactly (26×19).
 const screen = () => canvas(26, 19, 'n');
 const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col + col, col]);
 
@@ -112,21 +105,21 @@ const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col
   c.rect(7, 5, 3, 4, 'g'); c.rect(16, 5, 3, 4, 'g'); c.set(7, 5, 'y'); c.set(16, 5, 'y');
   c.set(7, 11, 'g'); c.set(18, 11, 'g'); c.rect(8, 12, 10, 1, 'g');
   c.rect(4, 10, 2, 1, 'm'); c.rect(20, 10, 2, 1, 'm');
-  add('tv-idle', 'A smiling face on the screen', c);
+  add('screen-idle', 'A smiling face on the screen', c);
 }
 {
   const c = screen();
   c.rrect(8, 1, 10, 17, 'l'); c.rect(9, 3, 8, 12, 'v'); c.rect(11, 2, 4, 1, 'n'); c.rect(12, 16, 2, 1, 'n');
   play(c, 12, 7, 'g');
   c.set(3, 4, 'y'); c.set(22, 13, 'y'); c.set(4, 14, 'm'); c.set(21, 3, 'm');
-  add('tv-phone', 'A phone playing a video', c);
+  add('screen-phone', 'A phone playing a video', c);
 }
 {
   const c = screen();
   c.rrect(2, 2, 17, 9, 'l'); c.art(4, 11, ['ll', 'l']);
   play(c, 9, 4, 'v');
   c.rrect(12, 12, 12, 5, 'g'); c.set(15, 14, 'n'); c.set(18, 14, 'n'); c.set(21, 14, 'n'); c.art(21, 17, ['gg']);
-  add('tv-telegram', 'Chat bubbles with a video in them', c);
+  add('screen-telegram', 'Chat bubbles with a video in them', c);
 }
 {
   const c = screen();
@@ -136,7 +129,7 @@ const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col
   for (const y of [5, 8, 11]) c.rect(18, y, 5, 1, 'v');
   c.set(22, 13, 'g'); c.set(20, 13, 'y');
   for (let x = 8; x <= 20; x += 2) c.set(x, 17, 'g');
-  add('tv-network', 'A computer and a network drive', c);
+  add('screen-network', 'A computer and a network drive', c);
 }
 {
   const c = screen();
@@ -144,7 +137,7 @@ const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col
   for (const y of [3, 8, 13]) { c.rect(8, y, 10, 4, 'v'); c.rect(9, y + 2, 5, 1, 'm'); }
   c.set(16, 4, 'g'); c.set(16, 9, 'g'); c.set(16, 14, 'y');
   c.art(2, 7, ['.g', 'gg', '.g']); c.art(22, 9, ['g.', 'gg', 'g.']);
-  add('tv-jellyfin', 'A media server', c);
+  add('screen-jellyfin', 'A media server', c);
 }
 {
   const c = screen();
@@ -152,21 +145,21 @@ const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col
   c.rect(11, 2, 1, 15, 'v'); c.rect(4, 9, 15, 1, 'v'); c.rect(6, 5, 11, 1, 'v'); c.rect(6, 13, 11, 1, 'v');
   c.line(8, 3, 7, 15, 'v'); c.line(14, 3, 15, 15, 'v');
   c.disc(20, 14, 3, 'g'); play(c, 19, 12, 'n');
-  add('tv-web', 'A globe with a play button', c);
+  add('screen-web', 'A globe with a play button', c);
 }
 {
   const c = screen();
   for (const y of [2, 9]) for (const x of [2, 10, 18]) { c.rect(x, y, 6, 5, 'v'); c.rect(x + 1, y + 1, 2, 1, 'l'); }
   c.rect(10, 9, 6, 5, 'g'); c.rect(11, 10, 2, 1, 'n');
   c.rect(2, 16, 22, 1, 'm'); c.rect(2, 16, 9, 1, 'g');
-  add('tv-iptv', 'A grid of TV channels', c);
+  add('screen-iptv', 'A grid of TV channels', c);
 }
 {
   const c = screen();
   c.disc(9, 7, 4, 'l'); c.disc(15, 5, 5, 'l'); c.disc(20, 8, 3, 'l'); c.rect(6, 8, 16, 4, 'l');
   c.rect(14, 5, 2, 5, 'v');
   c.rect(14, 13, 2, 3, 'g'); c.rect(12, 16, 6, 1, 'g'); c.rect(13, 17, 4, 1, 'g'); c.rect(14, 18, 2, 1, 'g');
-  add('tv-cloud', 'A cloud with an arrow down', c);
+  add('screen-cloud', 'A cloud with an arrow down', c);
 }
 {
   const c = screen();
@@ -175,16 +168,7 @@ const play = (c, x, y, col) => c.art(x, y, [col, col + col, col + col + col, col
   c.rect(10, 2, 6, 14, 'g'); play(c, 12, 6, 'n');
   c.rect(17, 6, 6, 10, 'l'); c.rect(18, 7, 4, 3, 'p'); c.rect(18, 12, 3, 1, 'v');
   c.set(20, 2, 'y'); c.set(3, 2, 'y');
-  add('tv-library', 'Movie posters on a shelf', c);
-}
-
-// Static, flashed for a moment between channels. Seeded, so the file only changes when this code does.
-{
-  const c = screen();
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let y = 0; y < 19; y++) for (let x = 0; x < 26; x++) { const r = rnd(); if (r > 0.45) c.set(x, y, r > 0.85 ? 'p' : r > 0.65 ? 'l' : 'm'); }
-  add('tv-static', 'Static between channels', c);
+  add('screen-library', 'Movie posters on a shelf', c);
 }
 
 // ---- Decoration.
