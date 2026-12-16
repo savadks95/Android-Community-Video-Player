@@ -320,6 +320,7 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
                     }
                     // Chromecast / Google TV picker; shows once Google Play services' Cast is ready.
                     CompositionLocalProvider(LocalContentColor provides Color.White) { MediaRouteButton() }
+                    DlnaButton()
                     IconButton(onClick = { sheet = Sheet.TRACKS }) { Icon(Icons.Rounded.Subtitles, "Audio and subtitles", tint = Color.White) }
                     IconButton(onClick = { sheet = Sheet.OPTIONS }) { Icon(Icons.Rounded.MoreVert, "More options", tint = Color.White) }
                 }

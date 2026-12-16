@@ -107,6 +107,8 @@ object Settings {
     var driveNoticeAck by bool("drive_notice_ack", false)
     /** "Don't show again" for the "a Drive file downloads fully before it plays" heads-up. */
     var driveDownloadNoticeAck by bool("drive_download_notice_ack", false)
+    /** "Don't show again" for the Locker's "uninstalling MACP deletes locked files" warning. */
+    var lockerNoticeAck by bool("locker_notice_ack", false)
     /** Folders the Library scans: file:// and smb:// URIs. */
     var libraryFolders: List<String>
         get() = prefs.getString("library_folders", "").orEmpty().split('\n').filter { it.isNotBlank() }

@@ -157,6 +157,7 @@ dependencies {
     implementation(libs.media3.hls)
     implementation(libs.media3.dash)
     implementation(libs.media3.cast)
+    implementation(libs.media3.transformer)
     implementation(libs.smbj)
     implementation(libs.commons.net)
     implementation(libs.sshj)

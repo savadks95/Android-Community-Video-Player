@@ -244,6 +244,7 @@ private fun TopRow(host: PlayerHost, onLayout: () -> Unit, onOptions: () -> Unit
         IconButton(onClick = host::close) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp), tint = Color.White) }
         Text("Now playing", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Cinema.TextDim, textAlign = TextAlign.Center)
         CompositionLocalProvider(LocalContentColor provides Color.White) { MediaRouteButton() }
+        DlnaButton()
         IconButton(onClick = onLayout) { Icon(Icons.Rounded.ViewAgenda, "Player layout", tint = Color.White) }
         IconButton(onClick = onOptions) { Icon(Icons.Rounded.MoreVert, "More options", tint = Color.White) }
     }

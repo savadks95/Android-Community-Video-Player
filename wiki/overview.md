@@ -22,7 +22,7 @@ for Android phones and Android TV. One player, many sources:
 
 Player features: seek/brightness/volume/zoom gestures, PiP, 10-band equalizer,
 +10 dB boost, bundled AC-3/E-AC-3 decoders (ffmpeg) and AV1 (dav1d),
-auto + OpenSubtitles subtitles, Chromecast/Google TV cast, sleep timer, A-B
+auto + OpenSubtitles subtitles, Chromecast/Google TV and DLNA TV cast, sleep timer, A-B
 repeat, 0.5×–3× speed.
 
 ## Shape of the app

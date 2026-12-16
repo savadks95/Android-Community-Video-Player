@@ -29,6 +29,7 @@ import app.macp.MainActivity
 import app.macp.Telegram
 import app.macp.data.Settings
 import app.macp.data.Store
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Owns the one ExoPlayer, so playback survives the player screen (music in the background, PiP).
@@ -37,6 +38,7 @@ import app.macp.data.Store
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var castPlayer: Player? = null // the phone's player (Chromecast-aware); the session's player unless on a DLNA TV
 
     companion object {
         /** True while the service is alive, so the UI's mini player connects only to a player that exists. */
@@ -52,6 +54,15 @@ class PlaybackService : MediaSessionService() {
         @Volatile private var frameRateOf: (() -> Float)? = null
         /** The playing video's frame rate in fps, or 0 when unknown. */
         fun videoFrameRate(): Float = frameRateOf?.invoke()?.takeIf { it > 0f } ?: 0f
+
+        /** The DLNA TV playing now, or null while playback is on the phone or a Chromecast. */
+        val dlnaDevice = MutableStateFlow<DlnaDevice?>(null)
+
+        // Set by the live service; the player screens hold only a MediaController, which can't swap the session's
+        // player. Cleared in onDestroy, so no leak.
+        @Volatile private var switchDlna: ((DlnaDevice?) -> Unit)? = null
+        /** Moves what's playing to the DLNA TV [device], or back to the phone with null. Main thread. */
+        fun playOnDlna(device: DlnaDevice?) { switchDlna?.invoke(device) }
     }
 
     override fun onCreate() {
@@ -156,6 +167,39 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session = MediaSession.Builder(this, castPlayer).setSessionActivity(openApp).build()
+        this.castPlayer = castPlayer
+        switchDlna = ::switchDlna
+    }
+
+    /**
+     * DLNA: the session's player becomes a [DlnaPlayer] with the queue and position, so every controller (player
+     * screen, notification, lock screen) drives the TV; null hands the queue and the TV's position back to the phone,
+     * paused. The phone's player is paused meanwhile, not released, so its decoders and equalizer stay set up.
+     */
+    private fun switchDlna(device: DlnaDevice?) {
+        val s = session ?: return
+        val phone = castPlayer ?: return
+        val from = s.player
+        val items = (0 until from.mediaItemCount).map(from::getMediaItemAt)
+        val index = from.currentMediaItemIndex
+        val position = from.currentPosition
+        if (device == null) {
+            if (from !is DlnaPlayer) return
+            s.player = phone
+            from.release()
+            CastServer.stop()
+            dlnaDevice.value = null
+            if (items.isNotEmpty()) {
+                phone.setMediaItems(items, index, position)
+                phone.playWhenReady = false
+                phone.prepare()
+            }
+            return
+        }
+        if (items.isEmpty()) return
+        if (from is DlnaPlayer) from.release() else phone.pause()
+        s.player = DlnaPlayer(this, device, items, index, position)
+        dlnaDevice.value = device
     }
 
     // The service is exported so media controllers can bind, but not every installed app may read what's playing
@@ -175,14 +219,18 @@ class PlaybackService : MediaSessionService() {
         running = false
         applySkipSilence = null
         frameRateOf = null
+        switchDlna = null
+        dlnaDevice.value = null
         StreamCache.cancel()
         AudioFx.release()
         CastServer.stop()
         session?.run {
-            player.release() // the CastPlayer releases the ExoPlayer too
+            if (player is DlnaPlayer) player.release() // stops the TV
+            castPlayer?.release() // the CastPlayer releases the ExoPlayer too
             release()
         }
         session = null
+        castPlayer = null
         super.onDestroy()
     }
 }

@@ -67,6 +67,12 @@ updated: 2026-12-07
   URI + name in `Settings.driveFilesJson`; played through Media3's `DefaultDataSource` like any
   content URI (`RoutingDataSource` `else` branch). No OAuth/account/API key — deliberately the free
   path; in-app folder browsing would need the restricted `drive.readonly` scope + Google verification/CASA.
+- **IPTV channel lists (2026-12-16)** — `IptvPlaylist` (`.data`): the Network stream sheet reads any
+  `.m3u`/`.m3u8` link first (`HttpURLConnection`, 8 MB cap). Any `#EXT-X-` tag = real HLS → the player
+  gets the link unchanged; otherwise its `#EXTINF` + http(s) entries become a searchable channel picker,
+  each channel played `live = true` (no read-ahead/resume/history, like radio). Why: Media3's
+  `HlsPlaylistParser.checkPlaylistHeader` needs a line break right after `#EXTM3U`, so lists like
+  Free-TV/IPTV (`#EXTM3U x-tvg-url="…"`) failed with "Input does not start with the #EXTM3U header".
 
 ## Threading invariants
 

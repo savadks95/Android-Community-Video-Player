@@ -21,6 +21,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,6 +91,7 @@ import app.macp.data.Store
 import app.macp.data.playableKind
 import app.macp.data.unsupportedFormat
 import app.macp.local.LocalMedia
+import app.macp.local.Locker
 import app.macp.local.NetworkDrive
 import app.macp.local.NetworkDrives
 import app.macp.ui.Cinema
@@ -220,7 +226,17 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(e: PlaybackException) {
+            // A live stream stalled past the window the server still holds: rejoin at the live edge (Media3's advice).
+            if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                player?.run { seekToDefaultPosition(); prepare() }
+                return
+            }
             if (!transcodeAfterError(e)) error = describe(e)
+        }
+
+        // Play after an error re-prepares the player and clears its error: the message goes with it.
+        override fun onPlayerErrorChanged(e: PlaybackException?) {
+            if (e == null) error = null
         }
 
         override fun onMediaItemTransition(mediaItem: ExoItem?, reason: Int) {
@@ -501,13 +517,18 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             }
             when {
                 // Above the centre controls, on its own card, so it never collides with the play button.
-                error != null -> Text(
-                    error!!,
+                error != null -> Row(
                     Modifier.align(Alignment.Center).offset(y = (-150).dp).padding(horizontal = 28.dp)
                         .clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.75f))
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
-                )
+                        .padding(start = 18.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        error.orEmpty(), Modifier.weight(1f, fill = false).padding(vertical = 12.dp),
+                        color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
+                    )
+                    IconButton(onClick = { error = null }) { Icon(Icons.Rounded.Close, "Dismiss message", tint = Color.White) }
+                }
                 p == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
         }
@@ -941,6 +962,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         val ref = telegramRef
         val uri = p.currentMediaItem?.mediaId ?: return
+        if (Locker.owns(this, uri)) return // locked videos leave no trace in Continue watching
         val title = currentTitle
         reportJellyfin(Jellyfin.PlayEvent.PROGRESS) // keeps the server's resume point in step
         // Not lifecycleScope: the write must finish even while the screen is going away.
@@ -1020,7 +1042,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         fun intent(context: Context, chatId: Long, messageId: Long): Intent =
             own(context).putExtra(EXTRA_CHAT, chatId).putExtra(EXTRA_MESSAGE, messageId)
 
-        /** A playlist of local files or links, starting at [index]. [live] = internet radio ([isRadio]). */
+        /** A playlist of local files or links, starting at [index]. [live] = an endless stream: internet radio, an IPTV channel ([isRadio]). */
         fun intent(context: Context, uris: List<String>, titles: List<String>?, index: Int, live: Boolean = false): Intent =
             own(context)
                 .putExtra(EXTRA_LIVE, live)

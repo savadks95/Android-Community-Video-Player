@@ -9,6 +9,10 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.mutableIntStateOf
 import app.macp.local.mediaDeleteNow
@@ -83,6 +87,7 @@ import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LibraryAddCheck
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SdCard
@@ -127,6 +132,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.layout
 import androidx.compose.animation.Crossfade
+import app.macp.data.IptvPlaylist
 import app.macp.data.Jellyfin
 import app.macp.data.MediaKind
 import app.macp.data.MediaLibrary
@@ -148,6 +154,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 private fun Context.play(items: List<LocalItem>, index: Int) =
     startActivity(PlayerActivity.intent(this, items.map { it.uri }, items.map { it.title }, index))
@@ -221,6 +228,15 @@ fun VideoTab(modifier: Modifier = Modifier) {
             else Toast.makeText(context, "Deleting needs Android 11 or newer.", Toast.LENGTH_SHORT).show()
         }
     }
+    val chosen = { videos.orEmpty().filter { it.path in selection } }
+    var cutting by remember { mutableStateOf<LocalItem?>(null) }
+    val moveToLocker = rememberMoveToLocker(onMoved = { selection = emptySet(); refresh++ })
+    val tools = listOf(
+        "Save as audio" to { context.saveAsAudio(chosen()); selection = emptySet() },
+        "Cut…" to { chosen().singleOrNull()?.let { cutting = it } ?: Toast.makeText(context, "Pick one video to cut.", Toast.LENGTH_SHORT).show() },
+        "Move to Locker" to { moveToLocker(chosen()) },
+    )
+    cutting?.let { CutSheet(it, onDismiss = { cutting = null; selection = emptySet() }) }
     // Multi-select → Drop It: hand the chosen files' URIs to the sender screen, like a folder long-press does.
     var sending by remember { mutableStateOf<List<String>?>(null) }
     val toSend = sending
@@ -238,6 +254,7 @@ fun VideoTab(modifier: Modifier = Modifier) {
             onSend = { sending = videos.orEmpty().filter { it.path in selection }.map { it.uri } },
             onDelete = ::deleteSelected,
             onCancel = { selection = emptySet() },
+            tools = tools,
         )
         LazyVerticalGrid(
             GridCells.Adaptive(110.dp), Modifier.weight(1f), contentPadding = bottomPad,
@@ -330,18 +347,22 @@ private fun VideoTile(
 }
 
 /**
- * Action bar shown while tiles/rows are selected: Drop It, optionally Hide (Browse only), and Delete. With the
- * extra Hide action the three buttons go icon-only so four controls plus the count still fit a phone's width.
+ * Action bar shown while tiles/rows are selected: Drop It, optionally Hide (Browse only), Delete, and a ⋮ menu of
+ * [tools] (label to action: Save as audio, Cut, Move to Locker). With Hide or tools the buttons go icon-only so the
+ * controls plus the count still fit a phone's width.
  */
 @Composable
-private fun SelectionBar(count: Int, onSend: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit, onHide: (() -> Unit)? = null) {
+private fun SelectionBar(
+    count: Int, onSend: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit, onHide: (() -> Unit)? = null,
+    tools: List<Pair<String, () -> Unit>> = emptyList(),
+) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("$count selected", style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
         TextButton(onClick = onCancel) { Text("Cancel") }
-        if (onHide == null) {
+        if (onHide == null && tools.isEmpty()) {
             TextButton(onClick = onSend, enabled = count > 0) {
                 Icon(Icons.Rounded.WifiTethering, null, Modifier.size(18.dp), tint = Cinema.AccentText)
                 Spacer(Modifier.width(4.dp))
@@ -354,8 +375,15 @@ private fun SelectionBar(count: Int, onSend: () -> Unit, onDelete: () -> Unit, o
             }
         } else {
             IconButton(onClick = onSend, enabled = count > 0) { Icon(Icons.Rounded.WifiTethering, "Drop It", tint = Cinema.AccentText) }
-            IconButton(onClick = onHide, enabled = count > 0) { Icon(Icons.Rounded.VisibilityOff, "Hide", tint = Cinema.Text) }
+            if (onHide != null) IconButton(onClick = onHide, enabled = count > 0) { Icon(Icons.Rounded.VisibilityOff, "Hide", tint = Cinema.Text) }
             IconButton(onClick = onDelete, enabled = count > 0) { Icon(Icons.Rounded.Delete, "Delete", tint = Cinema.Danger) }
+            if (tools.isNotEmpty()) Box {
+                var open by remember { mutableStateOf(false) }
+                IconButton(onClick = { open = true }, enabled = count > 0) { Icon(Icons.Rounded.MoreVert, "More actions", tint = Cinema.Text) }
+                DropdownMenu(open, { open = false }) {
+                    tools.forEach { (label, run) -> DropdownMenuItem({ Text(label) }, { open = false; run() }) }
+                }
+            }
         }
     }
 }
@@ -620,12 +648,13 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val access = rememberFileAccess()
     var dir by rememberSaveable { mutableStateOf<String?>(null) }
-    var network by remember { mutableStateOf(false) }
+    var network by rememberSaveable { mutableStateOf(false) } // survives the rebuild behind a landscape channel
     var netDir by rememberSaveable { mutableStateOf<String?>(null) }
     var jellyfin by rememberSaveable { mutableStateOf(false) }
     var drive by rememberSaveable { mutableStateOf(false) }
     var driveNotice by remember { mutableStateOf(false) }
     var dropIt by rememberSaveable { mutableStateOf<List<String>?>(null) } // files to start with when open
+    var locker by rememberSaveable { mutableStateOf(false) }
     var jellyfinSignIn by remember { mutableStateOf(false) }
     var drives by remember { mutableStateOf(NetworkDrives.all()) }
     var addDrive by remember { mutableStateOf(false) }
@@ -635,6 +664,10 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
     val drop = dropIt
     if (drop != null) {
         DropItScreen(drop, onExit = { dropIt = null }, modifier)
+        return
+    }
+    if (locker) {
+        LockerScreen(onExit = { locker = false }, modifier)
         return
     }
     val current = dir
@@ -664,7 +697,7 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
         item {
-            ListRow("Network stream", "Play a link: MP4, MKV, HLS (.m3u8), DASH (.mpd)", { network = true }) {
+            ListRow("Network stream", "Play a link: MP4, MKV, HLS (.m3u8), DASH (.mpd) or an IPTV channel list", { network = true }) {
                 IconTile(Icons.Rounded.Language, Cinema.AccentWarm)
             }
         }
@@ -683,6 +716,11 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
         item {
             ListRow("Drop It", "Send files to phones nearby on the same Wi-Fi", { dropIt = emptyList() }) {
                 IconTile(Icons.Rounded.WifiTethering, Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFE8457A))))
+            }
+        }
+        item {
+            ListRow("Locker", "Private videos behind your screen lock", { locker = true }) {
+                IconTile(Icons.Rounded.Lock, Brush.linearGradient(listOf(Color(0xFF5B5F97), Color(0xFF2E3156))))
             }
         }
         item { SectionTitle("Storage", Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)) }
@@ -1043,6 +1081,16 @@ private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) ->
         selection = emptySet()
         onSend(uris)
     }
+    // The tools work on the selected media files; selected folders are left out.
+    val chosen = { media.filter { it.path in selection } }
+    var cutting by remember { mutableStateOf<LocalItem?>(null) }
+    val moveToLocker = rememberMoveToLocker(onMoved = { selection = emptySet(); refresh++ })
+    val tools = listOf(
+        "Save as audio" to { context.saveAsAudio(chosen()); selection = emptySet() },
+        "Cut…" to { chosen().singleOrNull()?.let { cutting = it } ?: Toast.makeText(context, "Pick one file to cut.", Toast.LENGTH_SHORT).show() },
+        "Move to Locker" to { moveToLocker(chosen()) },
+    )
+    cutting?.let { CutSheet(it, onDismiss = { cutting = null; selection = emptySet() }) }
 
     Column(modifier) {
         if (selectionMode) SelectionBar(
@@ -1051,6 +1099,7 @@ private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) ->
             onDelete = { confirmDelete = true },
             onCancel = { selection = emptySet() },
             onHide = ::hideSelected,
+            tools = tools,
         )
         LazyColumn(Modifier.weight(1f), contentPadding = bottomPad) {
             item { BackHeader(dir.name.ifEmpty { dir.path }, dir.path, up) { LibraryToggle(Uri.fromFile(dir).toString()) } }
@@ -1111,15 +1160,29 @@ private fun SelectCheck(checked: Boolean) = Icon(
     tint = if (checked) Cinema.AccentText else Cinema.TextDim,
 )
 
-/** Paste/type a link and play it; recent links are kept. */
+/** Paste/type a link and play it; recent links are kept. An IPTV channel list ([IptvPlaylist]) opens as a channel picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NetworkSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var recent by remember { mutableStateOf(Settings.recentUrls) }
     var error by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    // Saveable: a landscape channel recreates the screen behind the player, and Back must land on the picker again.
+    var listUrl by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("") }
+    var channels by remember { mutableStateOf(IptvPlaylist.cached(listUrl)) }
+    LaunchedEffect(Unit) {
+        if (listUrl.isEmpty() || channels != null) return@LaunchedEffect
+        reading = true // the app was closed while a channel played: read the list again
+        channels = try { IptvPlaylist.load(listUrl) } catch (_: IOException) { null }
+        if (channels == null) listUrl = ""
+        reading = false
+    }
     fun play(link: String) {
+        if (reading) return
         val u = link.trim()
         val scheme = Uri.parse(u).scheme?.lowercase()
         if (scheme != "http" && scheme != "https") {
@@ -1128,11 +1191,54 @@ private fun NetworkSheet(onDismiss: () -> Unit) {
         }
         Settings.recentUrls = listOf(u) + Settings.recentUrls.filter { it != u }
         recent = Settings.recentUrls
-        onDismiss()
-        context.playUri(u, null)
+        if (!IptvPlaylist.mightBe(u)) {
+            onDismiss()
+            context.playUri(u, null)
+            return
+        }
+        // An .m3u8 may list TV channels rather than be one stream (Media3 fails on those): read it first.
+        reading = true
+        scope.launch {
+            // Unreachable or a real HLS stream: the player plays it, or says why it can't.
+            val list = try { IptvPlaylist.load(u) } catch (_: IOException) { null }
+            reading = false
+            if (list == null) {
+                onDismiss()
+                context.playUri(u, null)
+            } else {
+                channels = list
+                listUrl = u
+                filter = ""
+            }
+        }
+    }
+    fun playChannel(c: IptvPlaylist.Channel) {
+        // The sheet stays open under the player, so Back returns to the channels.
+        // live: endless, so never downloaded ahead, resumed or kept in history (like internet radio).
+        context.startActivity(PlayerActivity.intent(context, listOf(c.url), listOf(c.name), 0, live = true))
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        val all = channels
+        if (all != null) {
+            val term = filter.trim()
+            val shown = remember(all, term) { if (term.isEmpty()) all else all.filter { it.name.contains(term, true) || it.group.contains(term, true) } }
+            LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 28.dp)) {
+                item { BackHeader("Channels", "${all.size} in ${Uri.parse(listUrl).host.orEmpty()}", onBack = { channels = null; listUrl = "" }) }
+                item { SearchField(filter, { filter = it.take(80) }, "Channel or country", Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) }
+                if (shown.isEmpty()) item { EmptyState("No channels", "Nothing matches “$term”.") }
+                items(shown) { c ->
+                    ListRow(c.name, c.group, { playChannel(c) }) {
+                        WebImage(c.logo, Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))) { IconTile(Icons.Rounded.LiveTv, paletteFor(c.name)) }
+                    }
+                }
+                item {
+                    Text(
+                        "MACP doesn't host these channels; they play straight from each link in the list.",
+                        Modifier.padding(horizontal = 8.dp, vertical = 16.dp), style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim,
+                    )
+                }
+            }
+        } else Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text("Network stream", style = MaterialTheme.typography.headlineSmall)
             Text(
                 "MACP downloads the file to disk ahead of playback, so it keeps buffering while paused.",
@@ -1154,6 +1260,7 @@ private fun NetworkSheet(onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             PrimaryButton("Play") { play(url) }
+            if (reading) LoadingRow()
             if (recent.isNotEmpty()) {
                 SectionTitle("Recent", Modifier.padding(top = 18.dp, bottom = 4.dp))
                 recent.take(8).forEach { link ->

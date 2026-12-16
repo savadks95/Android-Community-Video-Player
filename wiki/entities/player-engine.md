@@ -39,7 +39,9 @@ is a remote via `MediaController`. See [[architecture]].
   `app/src/test/java/app/macp/player/EqualizerProcessorTest.kt`.
 - **CuelessMatroskaExtractor** — gives Cue-less MKVs a guessing seek map.
 - **CastServer / CastItemConverter / CastTracks** — per-session LAN HTTP server
-  streaming phone-only sources to Chromecast; SRT→WebVTT on the fly.
+  streaming phone-only sources to Chromecast; SRT→WebVTT on the fly. Media responses
+  also carry the DLNA `transferMode`/`contentFeatures` headers (DLNA TVs need them).
+- **Dlna / DlnaPlayer / DlnaButton** — DLNA casting (2026-12-15), see below.
 - **SubtitleFinder / SubtitleProviders** — VLSub-style online subtitles across four
   providers (`OnlineSubtitles`=OpenSubtitles hash+name, `SubdlProvider` title→ZIP,
   `WyzieProvider` TMDb/IMDB id via `Tmdb`, `SubvaultProvider` gestdown TV-only).
@@ -47,6 +49,21 @@ is a remote via `MediaController`. See [[architecture]].
   all. User-triggered only (free API credits); picks cached 30 days and re-attached
   on replay with no network (`PlayerActivity.reattachCachedSubtitle`). UI in
   `OnlineSubtitleSection` (PlayerControls).
+
+## DLNA casting (2026-12-15)
+
+For TVs without Chromecast. `Dlna.search` sends an SSDP M-SEARCH for MediaRenderer
+both multicast **and unicast to every /24 address** (the home router drops multicast
+between Wi-Fi clients, same as DropIt), keeps LAN answers whose LOCATION host is the
+responder, and reads the description with regex (no XML parser → no XXE); the
+AVTransport control URL must be on the same host. `DlnaPlayer` is a Media3
+`SimpleBasePlayer` over AVTransport SOAP (SetAVTransportURI with DIDL-Lite, Play,
+Pause, Seek REL_TIME, Stop; GetTransportInfo + GetPositionInfo polled each second,
+calls serialised on one thread). `PlaybackService.playOnDlna(device)` swaps the
+**session's** player (`MediaSession.setPlayer`) to it with the queue and position, so
+every controller drives the TV; null swaps back to the phone's CastPlayer, paused.
+Files reach the TV through `CastServer` like Chromecast; http(s) go as-is. Not yet:
+subtitles, TV volume. Pure parts tested in `DlnaTest`.
 
 ## Jellyfin playback (2026-12-07)
 

@@ -23,6 +23,8 @@ media3-session = { group = "androidx.media3", name = "media3-session", version.r
 media3-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 media3-dash = { group = "androidx.media3", name = "media3-exoplayer-dash", version.ref = "media3" }
 media3-cast = { group = "androidx.media3", name = "media3-cast", version.ref = "media3" }
+# Save as audio and Cut: re-muxes/encodes a local file on the phone (MediaCodec), no FFmpeg
+media3-transformer = { group = "androidx.media3", name = "media3-transformer", version.ref = "media3" }
 # SMB2/3 client for network drives (Windows shares, NAS)
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
 # FTP client for network drives

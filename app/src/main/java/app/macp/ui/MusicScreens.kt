@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -171,6 +172,7 @@ fun MusicTab(modifier: Modifier = Modifier) {
     var openArtist by rememberSaveable { mutableStateOf<String?>(null) }
     var openPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf<SongTarget?>(null) }
+    var cutting by remember { mutableStateOf<LocalItem?>(null) }
     var pickPlaylistFor by remember { mutableStateOf<List<LocalItem>?>(null) }
     // (playlist being renamed, or null for a new one; songs to put in a new one)
     var naming by remember { mutableStateOf<Pair<Store.Playlist?, List<LocalItem>>?>(null) }
@@ -260,6 +262,7 @@ fun MusicTab(modifier: Modifier = Modifier) {
         }
     }
 
+    cutting?.let { CutSheet(it, onDismiss = { cutting = null }) }
     menu?.let { t ->
         ModalBottomSheet(onDismissRequest = { menu = null }, containerColor = Cinema.Panel) {
             Column(Modifier.padding(bottom = 24.dp)) {
@@ -274,6 +277,7 @@ fun MusicTab(modifier: Modifier = Modifier) {
                 MenuLine(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { menu = null; enqueue(listOf(t.song), next = true) }
                 MenuLine(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { menu = null; enqueue(listOf(t.song), next = false) }
                 MenuLine(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist…") { menu = null; pickPlaylistFor = listOf(t.song) }
+                MenuLine(Icons.Rounded.ContentCut, "Cut… (ringtone, clip)") { menu = null; cutting = t.song }
                 t.playlistId?.let { id ->
                     if (t.index > 0) MenuLine(Icons.Rounded.ArrowUpward, "Move up") { menu = null; scope.launch { Store.movePlaylistSong(id, t.index, t.index - 1) } }
                     if (t.index < t.count - 1) MenuLine(Icons.Rounded.ArrowDownward, "Move down") { menu = null; scope.launch { Store.movePlaylistSong(id, t.index, t.index + 1) } }

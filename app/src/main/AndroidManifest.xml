@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- click-wheel tick on the Continue watching rail -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Locker: opens behind the phone's own screen lock (fingerprint, face, PIN) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- background music: PlaybackService runs as a media foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

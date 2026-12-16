@@ -93,8 +93,14 @@ object CastServer {
         return socket
     }
 
-    /** The phone's IPv4 address on Wi-Fi or Ethernet, the network a Chromecast shares. */
-    private fun lanAddress(context: Context): InetAddress? {
+    /**
+     * DLNA's description of how a served file may be fetched: byte-range seeking (OP=01), not transcoded (CI=0),
+     * streaming flags. DLNA TVs (Samsung especially) want it in protocolInfo and the contentFeatures header.
+     */
+    const val DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
+    /** The phone's IPv4 address on Wi-Fi or Ethernet, the network a Chromecast or DLNA TV shares. */
+    internal fun lanAddress(context: Context): InetAddress? {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         // tails: allNetworks rather than activeNetwork so a VPN on top doesn't hide the Wi-Fi; a phone acting as a hotspot has no such network and can't cast local files.
         @Suppress("DEPRECATION")
@@ -152,7 +158,7 @@ object CastServer {
             val length = (range?.last ?: (total - 1)) - first + 1
             head(
                 out, if (range == null) "200 OK" else "206 Partial Content",
-                mapOf("Content-Type" to entry.mime, "Accept-Ranges" to "bytes", "Content-Length" to length) +
+                mapOf("Content-Type" to entry.mime, "Accept-Ranges" to "bytes", "Content-Length" to length) + DLNA_HEADERS +
                     (range?.let { mapOf("Content-Range" to "bytes ${it.first}-${it.last}/$total") } ?: emptyMap()),
             )
             if (headOnly || length == 0L) return
@@ -187,6 +193,9 @@ object CastServer {
         )
         out.write(("HTTP/1.1 $status\r\n" + all.entries.joinToString("") { "${it.key}: ${it.value}\r\n" } + "\r\n").toByteArray(Charsets.ISO_8859_1))
     }
+
+    /** Media responses also tell DLNA TVs they may stream and seek; a Chromecast ignores these. */
+    private val DLNA_HEADERS = mapOf("transferMode.dlna.org" to "Streaming", "contentFeatures.dlna.org" to DLNA_FEATURES)
 
     private val rangeSpec = Regex("""bytes=(\d*)-(\d*)""")
 
@@ -230,8 +239,7 @@ class CastItemConverter(private val context: Context) : MediaItemConverter {
         val queueItem = default.toMediaQueueItem(mediaItem)
         val config = mediaItem.localConfiguration ?: return queueItem
         val info = queueItem.media ?: return queueItem
-        // tails: Telegram files and Jellyfin streams have no extension to go by and are sent as MP4; the receiver sniffs the real container.
-        val mime = config.mimeType ?: mimeOf(mediaItem.mediaId) ?: mimeOf(config.uri.toString()) ?: MimeTypes.VIDEO_MP4
+        val mime = castMimeOf(mediaItem)
         info.writer.setContentType(mime)
         if (config.uri.scheme?.lowercase() !in setOf("http", "https")) {
             CastServer.urlFor(context, config.uri, mime)?.let(info.writer::setContentUrl)
@@ -255,10 +263,18 @@ class CastItemConverter(private val context: Context) : MediaItemConverter {
             .build()
     }
 
-    private fun mimeOf(uri: String): String? =
-        Uri.parse(uri).lastPathSegment?.substringAfterLast('.', "")?.lowercase()?.ifEmpty { null }
-            ?.let(MimeTypeMap.getSingleton()::getMimeTypeFromExtension)
 }
+
+/** The content type a TV is told for [mediaItem]: its own, else from the file name, else MP4. */
+internal fun castMimeOf(mediaItem: MediaItem): String {
+    val config = mediaItem.localConfiguration
+    // tails: Telegram files and Jellyfin streams have no extension to go by and are sent as MP4; the receiver sniffs the real container.
+    return config?.mimeType ?: mimeOf(mediaItem.mediaId) ?: config?.uri?.let { mimeOf(it.toString()) } ?: MimeTypes.VIDEO_MP4
+}
+
+private fun mimeOf(uri: String): String? =
+    Uri.parse(uri).lastPathSegment?.substringAfterLast('.', "")?.lowercase()?.ifEmpty { null }
+        ?.let(MimeTypeMap.getSingleton()::getMimeTypeFromExtension)
 
 /**
  * Lets the player's track list work on the TV: a picked track (an override) or a turned-off type wins;

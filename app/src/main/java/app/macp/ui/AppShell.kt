@@ -107,6 +107,7 @@ fun AppShell() {
             MainTab.LIBRARY -> LibraryTab(content)
             MainTab.MORE -> MoreScreen(content)
         }
+        ExportStrip(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
         PillNavBar(
             tabs, tab, { it.label }, { it.icon }, { selected = it },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).ledge(),

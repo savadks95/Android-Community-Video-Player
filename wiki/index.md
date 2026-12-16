@@ -18,6 +18,8 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
   read-ahead cache, equalizer, cast, extractors, subtitles.
 - [[ui-compose]] — `app.macp.ui` + player screens: manual nav, four image
   loaders, state over globals.
+- [[media-tools]] — Save as audio / Cut (Media3 Transformer → Music|Movies/MACP) and
+  the Locker (private storage behind the phone's screen lock).
 - [[data-integrations]] — persistence (SQLite/Prefs/files), TDLib, Jellyfin/TMDb
   HTTP, LAN drives, DropIt.
 
