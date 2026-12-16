@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — MACP</title>
+  <meta name="description" content="What MACP keeps on your device and what it sends to other services. The developer runs no servers for MACP and receives none of your data.">
+  <meta name="theme-color" content="#1B2B5E">
+  <meta property="og:title" content="MACP — every source, one player">
+  <meta property="og:description" content="A free video and music player for Android: phone, Telegram, home network, Jellyfin and the web, in one player.">
+  <meta property="og:image" content="img/logo.webp">
+  <link rel="icon" href="img/logo.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Rubik:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <a class="brand" href="./" aria-label="MACP home">
+      <img src="img/logo.webp" alt="" width="40" height="32">
+      <span>MACP</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="./#plays">What it plays</a>
+      <a href="./#player">The player</a>
+      <a href="./#privacy">Privacy</a>
+      <a href="./#faq">Questions</a>
+    </nav>
+    <a class="btn btn-small" href="./#get">Download</a>
+  </header>
+
+  <main id="main">
+    <!-- Same text as docs/privacy-policy.md in the app's repository; change both together. -->
+    <article class="doc">
+      <h1>Privacy policy</h1>
+      <p class="eff"><i>Effective 26 November 2026</i></p>
+      <p>MACP is a video and music player for Android phones and Android TV. It plays files on your device, media from your Telegram chats and channels, your Jellyfin server, network drives (SMB, FTP, SFTP) and web links. MACP is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram.</p>
+      <p>This policy explains what MACP keeps on your device and what it sends to other services. In short: <b>the developer runs no servers for MACP and receives none of your data.</b> There are no analytics, advertising or crash-reporting tools in the app.</p>
+      <h2>1. What stays on your device</h2>
+      <p>These are stored only in MACP's private storage on your device. They are excluded from Android backups, so they never leave the device that way.</p>
+      <ul>
+      <li><b>Watch history and progress, favourites, Watch later, the Library list, and your settings.</b></li>
+      <li><b>The Telegram session:</b> TDLib, Telegram's official library, keeps your login session, a cache of your chats and messages, and the media you stream or download for offline viewing.</li>
+      <li><b>The app lock password</b>, if you set one: only a salted PBKDF2 hash is kept, never the password itself.</li>
+      <li><b>Jellyfin:</b> the server address, your user name and the access token the server issued. Your Jellyfin password is sent once to your server to sign in and is never stored.</li>
+      <li><b>Network drives:</b> each drive's address, user name and password, used only to connect to that drive.</li>
+      </ul>
+      <h2>2. Files on your device</h2>
+      <p>With your permission (Android's "Music and audio" and "Videos" permissions), MACP reads the videos and music on your device so it can list and play them. These files are never uploaded anywhere. MACP does not ask for access to all files.</p>
+      <h2>3. What is sent to other services, and when</h2>
+      <table><thead><tr><th scope="col">Service</th><th scope="col">When</th><th scope="col">What is sent</th></tr></thead><tbody>
+      <tr><td><b>Telegram</b></td><td>When you sign in and use the Telegram section</td><td>Your phone number, the login code and your two-step verification password (if you have one) go to Telegram to sign you in. After that, MACP asks Telegram for your chats, messages and media, and tells Telegram when you view or tap a sponsored message, as Telegram requires. Telegram's <a href="https://telegram.org/privacy">privacy policy</a> applies.</td></tr>
+      <tr><td><b>TMDB</b> (The Movie Database)</td><td>When the Library matches titles, and when a video plays</td><td>The title and year read from a video's file name or caption, to fetch posters and details. Telegram content and your account details are not sent. TMDB's <a href="https://www.themoviedb.org/privacy-policy">privacy policy</a> applies.</td></tr>
+      <tr><td><b>OpenSubtitles</b></td><td>Only if <b>Find subtitles online</b> is on (More → Playback)</td><td>The video's title, your preferred subtitle languages and, when available, the file's size and OpenSubtitles hash (a fingerprint of the file's first and last 64 KB, not its contents). The privacy policy of <a href="https://www.opensubtitles.com">OpenSubtitles</a> applies.</td></tr>
+      <tr><td><b>Your Jellyfin server</b></td><td>When you use Jellyfin</td><td>Your sign-in, and the requests needed to browse and play, go only to the server address you entered.</td></tr>
+      <tr><td><b>Your network drives</b></td><td>When you browse them</td><td>Your drive's credentials and file requests go only to that drive.</td></tr>
+      <tr><td><b>Web links</b></td><td>When you play a link</td><td>The request goes only to the server in that link.</td></tr>
+      <tr><td><b>Radio Browser</b> (radio-browser.info)</td><td>Only if Internet radio is unlocked and you open Music → Radio</td><td>Your phone's country code (from its region setting) to list popular stations there, what you type in the station search, and which station you play (the directory counts plays). The station itself then receives the stream request, like a web link. Favourite stations are kept only on your device.</td></tr>
+      <tr><td><b>Google Cast</b></td><td>Only when you cast</td><td>The media you cast is sent to your Chromecast or Google TV on your network. Casting uses Google Play services; Google's <a href="https://policies.google.com/privacy">privacy policy</a> applies.</td></tr>
+      </tbody></table>
+      <p>MACP does not sell or share your data with anyone else, and it does not use your data for advertising. Telegram's own sponsored messages are shown in channels because Telegram's API terms require it; Telegram chooses them.</p>
+      <p>All connections to Telegram, TMDB and OpenSubtitles are encrypted. Connections to your own Jellyfin server, network drives and web links use whatever the address you entered supports (plain HTTP is allowed for home servers).</p>
+      <h2>4. Deleting your data</h2>
+      <ul>
+      <li><b>Log out of Telegram:</b> Telegram section → account button → <b>Log out</b>. This ends the session and deletes MACP's Telegram data from the device.</li>
+      <li><b>Remove offline downloads:</b> Telegram section → <b>Library</b> → <b>Downloads</b>, and remove them there.</li>
+      <li><b>Delete everything:</b> Android Settings → Apps → MACP → Storage → <b>Clear storage</b>, or uninstall the app.</li>
+      <li><b>Your Telegram account</b> belongs to Telegram, not to MACP. To delete it, use Telegram's own app or <a href="https://my.telegram.org/deactivate">my.telegram.org/deactivate</a>.</li>
+      </ul>
+      <p>Because the developer holds none of your data, there is nothing on the developer's side to delete.</p>
+      <h2>5. Children</h2>
+      <p>MACP is not directed at children under 13 and does not knowingly collect data from them.</p>
+      <h2>6. Changes</h2>
+      <p>If this policy changes, the new version will be published at this address with a new effective date.</p>
+      <h2>7. Contact</h2>
+      <p>Questions about this policy: open an issue at <a href="https://github.com/savadks95/Android-Community-Video-Player/issues">github.com/savadks95/Android-Community-Video-Player/issues</a>.</p>
+    </article>
+  </main>
+
+  <footer class="foot">
+    <img class="foot-mark" src="img/wordmark.svg" alt="MACP" width="1840" height="560">
+    <div class="foot-cols">
+      <nav aria-label="Footer">
+        <a href="./#get">Download</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player/blob/main/docs/user-guide.md">User guide</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player">Source code</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player/issues">Report a problem</a>
+      </nav>
+      <div class="legal">
+        <p>MACP is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram.</p>
+        <p>Movie and TV data comes from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>MACP doesn't host or provide any videos or music.</p>
+      </div>
+    </div>
+    <p class="foot-last"><span>© 2026 MACP · Malayalam Android Community Player</span><a class="btn btn-small" href="#main">Back to top</a></p>
+  </footer>
+
+</body>
+</html>

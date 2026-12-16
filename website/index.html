@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MACP — every source, one player</title>
+  <meta name="description" content="MACP is a free video and music player for Android and Android TV. It plays your phone, Telegram chats and channels, home network drives, Jellyfin, cloud drives and web streams in one player.">
+  <meta name="theme-color" content="#1B2B5E">
+  <meta property="og:title" content="MACP — every source, one player">
+  <meta property="og:description" content="A free video and music player for Android: phone, Telegram, home network, Jellyfin and the web, in one player.">
+  <meta property="og:image" content="img/logo.webp">
+  <link rel="icon" href="img/logo.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Rubik:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <a class="brand" href="./" aria-label="MACP home">
+      <img src="img/logo.webp" alt="" width="40" height="32">
+      <span>MACP</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#plays">What it plays</a>
+      <a href="#player">The player</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <a class="btn btn-small" href="#get">Download</a>
+  </header>
+
+  <main id="main">
+    <!-- The tablet is pinned beside the hero and the source guide: the guide's rows switch it as they pass. -->
+    <div class="stage">
+      <div class="stage-text">
+        <section class="hero" aria-labelledby="hero-title">
+          <h1 id="hero-title">Every source. One&nbsp;player.</h1>
+          <p class="lede">MACP is a free video and music player for Android. It plays what's on your phone, in your Telegram chats, on your home network, on Jellyfin and on the web.</p>
+          <ul class="facts" aria-label="At a glance">
+            <li>Free</li>
+            <li>Android 8.0+</li>
+            <li>Phones and Android TV</li>
+            <li>No account</li>
+          </ul>
+          <div class="actions">
+            <a class="btn" href="#get">Download for Android <span aria-hidden="true">&#9654;</span></a>
+            <a class="btn btn-ghost" href="#plays">See what it plays</a>
+          </div>
+          <p class="ml" lang="ml">നമ്മുടെ സ്വന്തം പ്ലെയർ <span lang="en">— Malayalam Android Community Player</span></p>
+          <div class="ground" aria-hidden="true">
+            <img src="img/palm.svg" alt="" width="104" height="168">
+            <img src="img/palm.svg" alt="" width="78" height="126">
+            <img src="img/sparkle.svg" alt="" width="20" height="20">
+            <img src="img/heart.svg" alt="" width="28" height="24">
+          </div>
+        </section>
+
+        <section class="guide" id="plays" aria-labelledby="plays-title">
+          <div class="sheet">
+            <h2 id="plays-title">What it plays</h2>
+            <p class="sheet-note">Eight sources, one player. Press a number, or scroll, to switch the tablet.</p>
+
+            <h3>On your phone</h3>
+            <ol class="listing">
+              <li data-ch="1"><button type="button" class="row" data-tune="1"><span class="ch">1</span><span class="name">Phone storage</span><span class="dots" aria-hidden="true"></span><span class="val">offline</span></button>
+                <p>Every video and song, with Continue watching and resume where you left off.</p></li>
+              <li data-ch="2"><button type="button" class="row" data-tune="2"><span class="ch">2</span><span class="name">Cloud drives</span><span class="dots" aria-hidden="true"></span><span class="val">Drive, OneDrive</span></button>
+                <p>Pick videos and music from Drive, OneDrive or Dropbox through Android's own picker. No sign-in inside MACP.</p></li>
+              <li data-ch="3"><button type="button" class="row" data-tune="3"><span class="ch">3</span><span class="name">Library</span><span class="dots" aria-hidden="true"></span><span class="val">posters</span></button>
+                <p>Movie and show folders become a library with posters, ratings, genres, Next up and Fix match.</p></li>
+            </ol>
+
+            <h3>Over the internet</h3>
+            <ol class="listing" start="4">
+              <li data-ch="4"><button type="button" class="row" data-tune="4"><span class="ch">4</span><span class="name">Telegram</span><span class="dots" aria-hidden="true"></span><span class="val">stream</span></button>
+                <p>Videos and songs from your chats and channels, with search, favourites, watch later and offline downloads.</p></li>
+              <li data-ch="5"><button type="button" class="row" data-tune="5"><span class="ch">5</span><span class="name">Web links</span><span class="dots" aria-hidden="true"></span><span class="val">HLS, DASH</span></button>
+                <p>MP4 and MKV links, HLS and DASH streams, downloaded ahead so they never stall.</p></li>
+              <li data-ch="6"><button type="button" class="row" data-tune="6"><span class="ch">6</span><span class="name">IPTV lists</span><span class="dots" aria-hidden="true"></span><span class="val">.m3u</span></button>
+                <p>Open a channel playlist and pick a channel, searching by name or group.</p></li>
+            </ol>
+
+            <h3>In your home</h3>
+            <ol class="listing" start="7">
+              <li data-ch="7"><button type="button" class="row" data-tune="7"><span class="ch">7</span><span class="name">Network drives</span><span class="dots" aria-hidden="true"></span><span class="val">found for you</span></button>
+                <p>PCs and NAS boxes over SMB, FTP, FTPS and SFTP. Servers on your Wi-Fi are found automatically.</p></li>
+              <li data-ch="8"><button type="button" class="row" data-tune="8"><span class="ch">8</span><span class="name">Jellyfin</span><span class="dots" aria-hidden="true"></span><span class="val">in sync</span></button>
+                <p>Browse your server, with progress kept in step and Skip intro.</p></li>
+            </ol>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stage-device" aria-label="Source picker">
+        <div class="tablet-wrap">
+          <p class="bubble" lang="ml">നമസ്കാരം! <span lang="en">Pick a source</span></p>
+          <img class="tablet-cat" src="img/cat.svg" alt="" width="72" height="36">
+          <img class="tablet-zz" src="img/zz.svg" alt="" width="21" height="24">
+          <div class="tablet">
+            <div class="tablet-screen">
+              <img id="screen-pic" src="img/screen-idle.svg" alt="The tablet smiles, waiting for a source" width="208" height="152">
+              <p class="osd" id="screen-osd" aria-live="polite">MACP · Hello</p>
+            </div>
+            <img class="tablet-body" src="img/tablet.svg" alt="" width="272" height="224">
+          </div>
+        </div>
+        <div class="now" aria-hidden="true">
+          <img src="img/cassette.svg" alt="" width="32" height="20">
+          <p><span class="now-run" id="now-run">Now playing: your movies, your music, from everywhere · Thanks for visiting!</span></p>
+        </div>
+        <div class="remote" role="group" aria-label="Sources">
+          <button type="button" data-tune="1" aria-label="Source 1, Phone storage">1</button>
+          <button type="button" data-tune="2" aria-label="Source 2, Cloud drives">2</button>
+          <button type="button" data-tune="3" aria-label="Source 3, Library">3</button>
+          <button type="button" data-tune="4" aria-label="Source 4, Telegram">4</button>
+          <button type="button" data-tune="5" aria-label="Source 5, Web links">5</button>
+          <button type="button" data-tune="6" aria-label="Source 6, IPTV lists">6</button>
+          <button type="button" data-tune="7" aria-label="Source 7, Network drives">7</button>
+          <button type="button" data-tune="8" aria-label="Source 8, Jellyfin">8</button>
+        </div>
+      </aside>
+
+    </div>
+
+    <div class="water" aria-hidden="true">
+      <img class="bank" src="img/palm.svg" alt="" width="104" height="168" style="--x:3%;--s:1">
+      <img class="bank" src="img/palm.svg" alt="" width="104" height="168" style="--x:10%;--s:.7">
+      <img class="bank" src="img/palm.svg" alt="" width="104" height="168" style="--x:66%;--s:.8">
+      <img class="bank" src="img/palm.svg" alt="" width="104" height="168" style="--x:80%;--s:1.15">
+      <img class="bank" src="img/palm.svg" alt="" width="104" height="168" style="--x:90%;--s:.75">
+      <img class="boat" src="img/houseboat.svg" alt="" width="408" height="144">
+    </div>
+
+    <section class="player" id="player" aria-labelledby="player-title">
+      <figure class="plate" data-ui>
+        <div class="screen" data-mode="sound">
+          <img src="img/backwaters.svg" alt="A houseboat on the Kerala backwaters at dusk, playing in MACP" width="640" height="400">
+          <p class="file">Backwaters at dusk.mkv</p>
+
+          <div class="ov ov-sound">
+            <p class="ov-title">Equalizer <span>Dialogue clarity · Boost +6 dB</span></p>
+            <div class="eq">
+              <span style="--h:.55"><i>31</i></span><span style="--h:.62"><i>62</i></span><span style="--h:.5"><i>125</i></span>
+              <span style="--h:.42"><i>250</i></span><span style="--h:.6"><i>500</i></span><span style="--h:.78"><i>1k</i></span>
+              <span style="--h:.86"><i>2k</i></span><span style="--h:.74"><i>4k</i></span><span style="--h:.52"><i>8k</i></span>
+              <span style="--h:.4"><i>16k</i></span>
+            </div>
+          </div>
+          <div class="ov ov-subs">
+            <p class="sub" lang="ml">ഇന്ന് രാത്രി നമുക്ക് കായലിലൂടെ പോകാം.</p>
+            <p class="ov-chip">Backwaters.ml.srt · +0.25 s · Medium</p>
+          </div>
+          <div class="ov ov-gest">
+            <p class="gest-left">Brightness <b>72%</b></p>
+            <p class="gest-right">+10 s</p>
+          </div>
+          <div class="ov ov-cast">
+            <p class="ov-title">Play on</p>
+            <ul>
+              <li class="on">Living room TV <span>Chromecast</span></li>
+              <li>Bedroom TV <span>DLNA</span></li>
+              <li>Google TV box <span>Google TV</span></li>
+            </ul>
+          </div>
+          <div class="ov ov-tools">
+            <p class="ov-title">This video</p>
+            <ul>
+              <li class="on">Save as audio <span>.m4a to Music/MACP</span></li>
+              <li>Cut a clip <span>12:40 – 14:05</span></li>
+              <li>Move to Locker <span>behind the screen lock</span></li>
+            </ul>
+          </div>
+
+          <div class="controls">
+            <span class="pp" aria-hidden="true"></span>
+            <span class="time">12:40</span>
+            <span class="track"><span></span></span>
+            <span class="time">41:05</span>
+          </div>
+        </div>
+        <figcaption>The MACP player, drawn for this page.</figcaption>
+      </figure>
+
+      <div class="player-text">
+        <div class="tabs" role="tablist" aria-label="Player features">
+          <button type="button" role="tab" id="tab-sound" aria-controls="panel" aria-selected="true" data-mode="sound">Sound</button>
+          <button type="button" role="tab" id="tab-subs" aria-controls="panel" aria-selected="false" tabindex="-1" data-mode="subs">Subtitles</button>
+          <button type="button" role="tab" id="tab-gest" aria-controls="panel" aria-selected="false" tabindex="-1" data-mode="gest">Gestures</button>
+          <button type="button" role="tab" id="tab-cast" aria-controls="panel" aria-selected="false" tabindex="-1" data-mode="cast">Cast</button>
+          <button type="button" role="tab" id="tab-tools" aria-controls="panel" aria-selected="false" tabindex="-1" data-mode="tools">Tools</button>
+        </div>
+
+        <div id="panel" role="tabpanel" aria-labelledby="tab-sound">
+          <h2 id="player-title">The player, up close</h2>
+          <div class="pane" data-mode="sound">
+            <h3>Hear every line</h3>
+            <p>A 10-band equalizer with presets, a volume boost up to +10&nbsp;dB and one-tap Dialogue clarity. Built-in AC-3 and E-AC-3 decoders play the movie soundtracks many phones can't.</p>
+          </div>
+          <div class="pane" data-mode="subs" hidden>
+            <h3>Subtitles that find themselves</h3>
+            <p>Subtitle files beside the video load on their own, or MACP finds them on OpenSubtitles. Shift the timing in quarter seconds and pick one of four sizes.</p>
+          </div>
+          <div class="pane" data-mode="gest" hidden>
+            <h3>Your thumb is the remote</h3>
+            <p>Swipe to seek, or to set brightness and volume. Pinch to zoom, double-tap to skip 10 seconds, lock the screen, or keep watching in picture-in-picture.</p>
+          </div>
+          <div class="pane" data-mode="cast" hidden>
+            <h3>Send it to the big screen</h3>
+            <p>Cast to Chromecast, Google TV and DLNA TVs on your Wi-Fi. Add a sleep timer, A-B repeat and any speed from 0.5× to 3×.</p>
+          </div>
+          <div class="pane" data-mode="tools" hidden>
+            <h3>Keep the part you love</h3>
+            <p>Save a video's soundtrack as audio, cut out a clip, or move private videos into the Locker, which opens only with your phone's screen lock.</p>
+          </div>
+        </div>
+
+        <div class="cells">
+          <a class="cell cell-ink" href="#get">Download for Android</a>
+          <a class="cell" href="https://github.com/savadks95/Android-Community-Video-Player/blob/main/docs/user-guide.md">Read the user guide</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="steps" aria-labelledby="steps-title">
+      <div class="steps-text">
+        <h2 id="steps-title">Playing in five minutes</h2>
+        <p>No account to make and no server to set up. Install it, allow access to your videos and music, and everything on the phone is ready. Add Telegram, a drive or Jellyfin whenever you like.</p>
+        <img src="img/cassette.svg" alt="" width="128" height="80" class="steps-boat">
+      </div>
+      <div class="slip">
+        <p class="slip-head">MACP · first launch</p>
+        <h3>Getting it</h3>
+        <ul>
+          <li><span>Download the APK from GitHub</span><span class="dots"></span><span>1 min</span></li>
+          <li><span>Open it and allow the install</span><span class="dots"></span><span>30 s</span></li>
+        </ul>
+        <h3>First launch</h3>
+        <ul>
+          <li><span>Allow access to videos and music</span><span class="dots"></span><span>10 s</span></li>
+          <li><span>Your videos and songs appear</span><span class="dots"></span><span>at once</span></li>
+        </ul>
+        <h3>When you want more</h3>
+        <ul>
+          <li><span>Sign in to Telegram</span><span class="dots"></span><span>1 min</span></li>
+          <li><span>Add a drive or a Jellyfin server</span><span class="dots"></span><span>1 min</span></li>
+        </ul>
+        <p class="slip-total"><span>Watching</span><span>under 5 min</span></p>
+      </div>
+    </section>
+
+    <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+      <p class="zero"><b>0</b><span>servers, trackers or ads</span></p>
+      <div class="privacy-text">
+        <h2 id="privacy-title">Your watching stays home</h2>
+        <p class="big">The developer runs no servers for MACP and receives none of your data. That's the zero: no analytics, no ads, no crash reports.</p>
+        <ul class="kept">
+          <li><b>On your phone only:</b> history, progress, favourites, watch later and settings.</li>
+          <li><b>Your Telegram login:</b> kept in the app's private storage and left out of phone backups.</li>
+          <li><b>Drive passwords and the Jellyfin token:</b> encrypted on the phone.</li>
+          <li><b>Sent out, only when used:</b> titles to TMDB for posters, a file fingerprint to OpenSubtitles when you search.</li>
+        </ul>
+        <a class="link" href="privacy.html">Read the privacy policy <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </section>
+
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions, answered</h2>
+      <div class="answers">
+        <p><b>Is MACP free?</b> Yes. There is nothing to buy and no account to make.</p>
+        <p><b>Where do I get it?</b> From the Releases page on GitHub, as an APK. It isn't on Google Play yet.</p>
+        <p><b>Will it run on my phone?</b> On Android 8.0 or newer with an ARM processor, which is most phones and TV boxes.</p>
+        <p><b>Does it work on Android TV?</b> It installs on Android TV and Google TV and shows in the app row. There's no dedicated TV layout yet.</p>
+        <p><b>Is this the official Telegram app?</b> No. MACP is an unofficial app built on the Telegram API. You sign in with your own account, and the login stays on your phone.</p>
+        <p><b>Does MACP provide movies?</b> No. It plays files on your phone, in your own Telegram chats and on servers you connect to. Only play what you have the rights to.</p>
+        <p><b>A file plays with no sound?</b> Turn on Prefer FFmpeg audio decoder in More, then reopen the player.</p>
+        <p><b>What won't play?</b> Windows Media (WMV, WMA), RealMedia, Theora, raw DTS, old Flash FLV and Video CD era MPEG-1 files.</p>
+        <p><b>My files don't show up?</b> Tap Allow file access on the Your files card and allow Music and audio, and Photos and videos.</p>
+        <p><b>Found a bug?</b> Open an issue on <a href="https://github.com/savadks95/Android-Community-Video-Player/issues">GitHub</a> and tell us your phone and what you pressed.</p>
+      </div>
+    </section>
+
+    <section class="get" id="get" aria-labelledby="get-title">
+      <div class="get-text">
+        <h2 id="get-title">Press play.</h2>
+        <p>The download is the APK from MACP's GitHub Releases. Open it on your phone or TV box, allow the install, and you're in.</p>
+      </div>
+      <div class="card" data-ui>
+        <div class="card-head">
+          <img src="img/logo.webp" alt="" width="48" height="38">
+          <div>
+            <h3>MACP</h3>
+            <p>Video and music player · Android 8.0+</p>
+          </div>
+        </div>
+        <fieldset class="seg">
+          <legend>Installing on</legend>
+          <div class="seg-opts">
+            <label><input type="radio" name="on" value="phone" checked> Phone</label>
+            <label><input type="radio" name="on" value="tv"> Android TV</label>
+          </div>
+        </fieldset>
+        <ol class="how" data-on="phone">
+          <li>Download the APK on your phone.</li>
+          <li>Open it and allow installs from your browser.</li>
+          <li>Open MACP and allow access to videos and music.</li>
+        </ol>
+        <ol class="how" data-on="tv" hidden>
+          <li>Install a downloader app on the TV from Google Play.</li>
+          <li>Open the GitHub Releases link in it and get the APK.</li>
+          <li>Allow installs from that app, then open MACP from the app row.</li>
+        </ol>
+        <a class="btn btn-block" href="https://github.com/savadks95/Android-Community-Video-Player/releases/latest">Download the APK <span aria-hidden="true">&#9654;</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <img class="foot-mark" src="img/wordmark.svg" alt="MACP" width="1840" height="560">
+    <div class="foot-cols">
+      <nav aria-label="Footer">
+        <a href="#get">Download</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player/blob/main/docs/user-guide.md">User guide</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player">Source code</a>
+        <a href="https://github.com/savadks95/Android-Community-Video-Player/issues">Report a problem</a>
+      </nav>
+      <div class="legal">
+        <p>MACP is an unofficial app built on the Telegram API; it is not made or endorsed by Telegram.</p>
+        <p>Movie and TV data comes from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>MACP doesn't host or provide any videos or music.</p>
+      </div>
+    </div>
+    <p class="foot-last"><span>© 2026 MACP · Malayalam Android Community Player</span><a class="btn btn-small" href="#main">Back to top</a></p>
+  </footer>
+
+  <script src="js/site.js" defer></script>
+</body>
+</html>

@@ -331,3 +331,11 @@ Drop It can now send network files: `NetworkDrives.sizeOf()`/`openInput()` (self
 reusing the Smb/Ftp/Sftp data-source patterns), `DropIt.describe`/`send` branch on scheme; folders can't be
 sent (files only). Built green; verified on device (internal + network drives) by the user. Commits dd56e11
 (Video pin+Drop It), 559e2e2 (internal), 5ee2644 (network) on feature/browse-multiselect.
+
+## [2026-12-16] feature | Website in `website/` (website only on Development)
+
+A static landing page and privacy-policy page for MACP (built on the `Website` branch, from `MediaTools`).
+Only `website/` and [[website]] were brought onto Development, as one commit, so the unreleased app work on
+`MediaTools` (and the commits rolled back off Development on 2026-12-02) stays off it. No build step, no
+database; Vercel serves `website/` as the root directory. Its `privacy.html` matches `docs/privacy-policy.md`
+on `MediaTools`, which already carries the MACP rebrand; Development's copy of the policy is older.
