@@ -752,3 +752,14 @@ URL added, to keep the owner's GitHub handle out of every request: add one if wa
 `docs/privacy-policy.md` and `website/privacy.html` (effective date left to the session editing those files);
 `docs/user-guide.md` Music section updated. Verified: `assembleDebug` OK, all 71 unit tests pass (`LyricsTest` 5/5),
 installed on the A142; not yet tried on screen by the owner.
+
+## [2026-12-18] feature | Fuzzy search for romanised Indian names (clean-room spec §7)
+**Provenance.** Built from `CLEANROOM_SPEC.md` section 7 only, by the session that never opened the decompiled MinioS
+code or its APK. Folds and thresholds ours.
+
+**What.** New `data/Fuzzy.kt`: `fold` (NFD, accents off, lower case; zh→l, ck→k, ee→i, oo→u, sh/ch/th/dh/bh/kh/gh/ph →
+s/c/t/d/b/k/g/p, w→v, z→j, q→k, repeated until stable, doubled letters single), `grade` (EXACT field == query >
+CONTAINS > SIMILAR: each typed word is a word's start or within 1 edit (4+ letters) / 2 edits (8+) of it or its start,
+for ≥ 3/5 of the words), `filter` (best grade first, ties keep order). Used by the Music tab's search (now `remember`ed
+per query) and, from the Android Auto change, by the car's search and voice "play X". Verified: 78/78 unit tests
+(`FuzzyTest` 3/3), `assembleDebug` OK, installed on the A142; not yet tried on screen.

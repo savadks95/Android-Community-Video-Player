@@ -118,6 +118,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.macp.data.MediaKind
+import app.macp.data.Fuzzy
 import app.macp.data.Settings
 import app.macp.data.Unlock
 import app.macp.data.Unlocks
@@ -380,11 +381,13 @@ private fun LibraryGrid(
 ) {
     val context = LocalContext.current
     val q = query.trim()
-    fun LocalItem.matches() = title.contains(q, true) || artist?.contains(q, true) == true || album?.contains(q, true) == true
-    val shownSongs = all.filter { q.isEmpty() || it.matches() }.let { if (recent) it.sortedByDescending { s -> s.modified } else it }
-    val shownAlbums = albums.filter { q.isEmpty() || it.name.contains(q, true) || it.artist.contains(q, true) }
-    val shownArtists = artists.filter { q.isEmpty() || it.name.contains(q, true) }
-    val shownPlaylists = playlists.filter { q.isEmpty() || it.name.contains(q, true) }
+    // Forgiving of romanised spellings (Fuzzy), best matches first; remembered, as a big library takes a moment.
+    val shownSongs = remember(all, q, recent) {
+        Fuzzy.filter(q, if (recent) all.sortedByDescending { s -> s.modified } else all) { arrayOf(it.title, it.artist, it.album) }
+    }
+    val shownAlbums = remember(albums, q) { Fuzzy.filter(q, albums) { arrayOf(it.name, it.artist) } }
+    val shownArtists = remember(artists, q) { Fuzzy.filter(q, artists) { arrayOf(it.name) } }
+    val shownPlaylists = remember(playlists, q) { Fuzzy.filter(q, playlists) { arrayOf(it.name) } }
 
     LazyVerticalGrid(
         GridCells.Fixed(2), Modifier.fillMaxSize(),

@@ -85,6 +85,11 @@ A `Palette` with `Backdrop` set is a glass theme (`Palette.glass`). Built 2026-1
   `GraphicsLayer`; the dock re-draws the same display list, so scrolling updates it without re-recording). The bar
   must sit outside the recorded Box. Android 11 and older: no blur, just the veil.
 
+Music search (songs, albums, artists, playlists) runs through `Fuzzy.filter` (data/Fuzzy.kt): accents stripped,
+romanised spellings folded (zh→l, aspirates sh/ch/th/dh/bh/kh/gh/ph → one letter, ck→k, ee→i, oo→u, w→v, z→j, q→k,
+doubled letters single), graded exact > contains > similar (a typo per 4+ letters, two per 8+, or 3/5 of the words),
+best first; remembered per query. Check: `FuzzyTest`.
+
 Music lists (songs, playlists, artists) use `ListRow(dense = true)`: one-line 13 sp SemiBold title, 3 dp row padding,
 46 dp covers (`RowArt`), in every theme. Other `ListRow` callers keep the roomier default.
 
