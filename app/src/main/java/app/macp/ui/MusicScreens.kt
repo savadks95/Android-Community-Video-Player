@@ -70,7 +70,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
+import app.macp.data.Chapter
+import app.macp.player.MusicPlayerScreen
+import app.macp.player.PlayerHost
+import app.macp.player.SeekThumbs
+import app.macp.player.SubtitleQuery
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -639,9 +659,10 @@ private fun MiniBar(player: Player, modifier: Modifier) {
     val title = item.mediaMetadata.title?.toString() ?: "Playing"
     val path = item.localConfiguration?.uri?.takeIf { it.scheme == "file" }?.path
     val duration = player.duration.takeIf { it > 0 } ?: 0L
+    val openSheet = LocalOpenNowPlaying.current
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Cinema.PanelHigh)
-            .clickable { context.startActivity(PlayerActivity.openCurrent(context)) },
+            .clickable { openSheet?.invoke() ?: context.startActivity(PlayerActivity.openCurrent(context)) },
     ) {
         Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val artModifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))
@@ -668,4 +689,113 @@ private fun MiniArt(title: String, modifier: Modifier) {
     Box(modifier.background(paletteFor(title)), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.6f))
     }
+}
+
+// ─── Now Playing sheet ────────────────────────────────────────────────────────
+
+/** Opens Now Playing in the shell's [NowPlayingSheet]; null outside the shell, where the mini-player opens the player screen. */
+internal val LocalOpenNowPlaying = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * Now Playing as a full-screen sheet over the shell, so the mini-player opens it without starting a new screen: it
+ * slides up on a spring, follows a downward drag (a fling or a third of the way closes it) and the back gesture.
+ * [onClosed] runs once it is all the way down.
+ * tails: the sleep timer and A-B loop live in [MusicPlayerScreen], so closing the sheet drops them, as leaving the
+ * player screen always has. Upgrade: keep [app.macp.player.PlaybackTimers] in the playback service.
+ */
+@Composable
+internal fun NowPlayingSheet(onClosed: () -> Unit) {
+    if (!PlaybackService.running) {
+        LaunchedEffect(Unit) { onClosed() }
+        return
+    }
+    val controller = rememberMusicController()
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val height = constraints.maxHeight.toFloat()
+        val offset = remember { Animatable(height) }
+        val settle = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 380f) }
+        fun close(velocity: Float = 0f) = scope.launch {
+            offset.animateTo(height, settle, velocity)
+            onClosed()
+        }
+        LaunchedEffect(Unit) { offset.animateTo(0f, settle) }
+
+        // The page behind darkens as the sheet rises.
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 0.6f * (1f - offset.value / height).coerceIn(0f, 1f)) })
+        Box(
+            Modifier.fillMaxSize()
+                .offset { IntOffset(0, offset.value.roundToInt()) }
+                .graphicsLayer {
+                    shape = RoundedCornerShape(if (offset.value > 1f) 24.dp else 0.dp)
+                    clip = true
+                }
+                .background(Cinema.Stage)
+                .draggable(
+                    rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, height)) } },
+                    Orientation.Vertical,
+                    onDragStopped = { velocity ->
+                        if (velocity > 1800f || offset.value > height / 3) close(velocity) else offset.animateTo(0f, settle, velocity)
+                    },
+                ),
+        ) {
+            controller?.let { player ->
+                val host = remember(player) { SheetHost(player) { close() } }
+                MusicPlayerScreen(player, host) { m -> SheetArt(player, m) }
+            }
+        }
+
+        // Predictive back: the sheet sinks with the gesture, then closes; a cancelled gesture springs it back up.
+        PredictiveBackHandler { progress ->
+            try {
+                progress.collect { e -> offset.snapTo(height * 0.2f * e.progress) }
+                close()
+            } catch (e: CancellationException) {
+                scope.launch { offset.animateTo(0f, settle) }
+                throw e
+            }
+        }
+    }
+}
+
+/** Cover for a song without embedded art, as the mini-player draws it. */
+@Composable
+private fun SheetArt(player: Player, modifier: Modifier) {
+    val item = player.currentMediaItem
+    val title = item?.mediaMetadata?.title?.toString() ?: "Playing"
+    val path = item?.localConfiguration?.uri?.takeIf { it.scheme == "file" }?.path
+    if (path != null) LocalThumb(path, MediaKind.AUDIO, modifier) { MiniArt(title, modifier) } else MiniArt(title, modifier)
+}
+
+/** What [MusicPlayerScreen] needs from around it, in the shell. Music only, so the video-only parts are inert. */
+private class SheetHost(private val player: Player, private val onClose: () -> Unit) : PlayerHost {
+    override val title get() = player.currentMediaItem?.localConfiguration?.uri?.lastPathSegment ?: "Playing"
+    override val subtitle = ""
+    override val downloadedFraction: Float? = null
+    override fun close() = onClose()
+    override val matchFrameRate get() = Settings.matchFrameRate
+    override fun setMatchFrameRate(on: Boolean) { Settings.matchFrameRate = on }
+    override val chapters = emptyList<Chapter>()
+    override val resizeMode = 0
+    override val subtitleScale = 0f
+    override val subtitleColor = 0
+    override val subtitleBox = false
+    override val subtitleEdge = 0
+    override fun setResize(mode: Int) {}
+    override fun setSubtitleScale(scale: Float) {}
+    override fun setSubtitleColor(color: Int) {}
+    override fun setSubtitleBox(on: Boolean) {}
+    override fun setSubtitleEdge(edge: Int) {}
+    override fun pickSubtitleFile() {}
+    override val onlineSubtitlesAvailable = false
+    override val subtitleQuery: SubtitleQuery? = null
+    override fun attachOnlineSubtitle(file: File, label: String) {}
+    override val subtitleDelayMs = 0L
+    override fun setSubtitleDelay(ms: Long) = false
+    override val skippable = emptyList<Pair<String, LongRange>>()
+    override val seekThumbs: SeekThumbs? = null
+    override fun cycleRotation() = ""
+    override fun adjustBrightness(delta: Float) = 0f
+    override fun adjustVolume(delta: Float) = 0f
+    override fun enterPip() {}
 }

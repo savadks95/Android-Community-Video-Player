@@ -720,3 +720,19 @@ too; `glass` still gates backdrop/tint/wallpaper. **Music lists**: songs, playli
 `ListRow(dense = true)` (one-line 13 sp SemiBold title, 3 dp padding) with 46 dp covers, in every theme; chips and
 buttons were already pills and radii already 10-16 dp, so unchanged. Verified: `assembleDebug` OK, `app.macp.ui.*`
 tests 7/7, installed on the A142; on-screen look not yet checked by the owner.
+
+## [2026-12-18] feature | Now Playing as a sheet over the shell (clean-room spec §2)
+**Provenance.** Built from `CLEANROOM_SPEC.md` section 2 only, by the same session that never opened the decompiled
+MinioS code or its APK; public Compose/AndroidX docs plus MACP's own code. Values ours.
+
+**What.** The Music tab's mini-player used to start `PlayerActivity` (a new window plus the system transition) just
+to show Now Playing. Now `AppShell` hosts `NowPlayingSheet` (MusicScreens.kt): `MusicPlayerScreen` in a full-screen
+sheet that slides up on a spring (damping 0.86, stiffness 380), follows a vertical drag (closes on a fling over
+1800 px/s or past a third of the height), darkens the page behind up to 60%, rounds its top corners (24 dp) while
+moving, and follows predictive back (sinks up to 20% of the height, then closes; a cancelled gesture springs back).
+Used `Animatable` + `draggable` rather than `AnchoredDraggable` (the spec's suggestion): two anchors only, and it
+avoids the API churn of `AnchoredDraggableState` across Compose versions. The sheet has its own `MediaController`
+and a music-only `SheetHost`. Outside the shell (`LocalOpenNowPlaying` null) the mini-player still opens the
+player screen. **Not changed:** tapping a song in a list still starts `PlayerActivity`, which builds the playlist.
+**Limits:** sleep timer / A-B loop end when the sheet closes; no Telegram download progress or Jellyfin progress
+reports from the sheet. Verified: `assembleDebug` OK, installed on the A142; gestures not yet tried by the owner.

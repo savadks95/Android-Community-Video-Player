@@ -22,6 +22,14 @@ global singletons (`Store`, `Telegram`, `MediaLibrary`, `Settings`, `AudioFx`).
 - Screens are one file per tab: `LocalScreens` (Video/Browse), `MusicScreens`,
   `LibraryScreens`, `JellyfinScreens`, `MoreScreen`, `DropItScreen`; Telegram
   screens in `Screens.kt`; shared tiles in `Components.kt`.
+- **Now Playing sheet** (MusicScreens.kt `NowPlayingSheet`): tapping the Music tab's mini-player opens Now
+  Playing over the shell instead of starting `PlayerActivity`. `AppShell` provides `LocalOpenNowPlaying`
+  (null elsewhere → the mini-player falls back to `PlayerActivity.openCurrent`). The sheet is an `Animatable`
+  offset on a spring with a vertical `draggable` (fling or a third down closes), a darkening scrim, and a
+  `PredictiveBackHandler` that sinks it with the gesture. It has its own `MediaController` and a music-only
+  `SheetHost : PlayerHost` (video members inert). Starting a song from a list still opens `PlayerActivity`, which
+  builds the playlist. Limits: the sleep timer / A-B loop die when the sheet closes (they live in
+  `MusicPlayerScreen`); no Telegram download progress or Jellyfin progress reports from the sheet.
 - Multi-select (Video grid, Browse `FileBrowser` + `NetworkBrowser`) shares one
   pinned `SelectionBar` (a Column above the list, not a scrolling item): Drop It /
   Hide / Delete. Long-press enters it. Hide writes `Settings.excludedFolders`

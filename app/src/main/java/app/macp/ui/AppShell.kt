@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,16 +99,21 @@ fun AppShell() {
         return
     }
     BackHandler(tab != MainTab.VIDEO) { selected = MainTab.VIDEO }
+    // Now Playing opens over the shell as a sheet (from the mini-player), not as a new screen.
+    var nowPlaying by rememberSaveable { mutableStateOf(false) }
+    val openNowPlaying = remember { { nowPlaying = true } }
     SeasonalBox(Modifier.fillMaxSize().stage()) {
         val content = Modifier.fillMaxSize().statusBarsPadding()
         val page = rememberPageLayer()
         Box(Modifier.fillMaxSize().recordPage(page)) {
-            when (tab) {
-                MainTab.VIDEO -> VideoTab(content)
-                MainTab.MUSIC -> MusicTab(content)
-                MainTab.BROWSE -> BrowseTab(onOpenTelegram = { telegram = true }, content)
-                MainTab.LIBRARY -> LibraryTab(content)
-                MainTab.MORE -> MoreScreen(content)
+            CompositionLocalProvider(LocalOpenNowPlaying provides openNowPlaying) {
+                when (tab) {
+                    MainTab.VIDEO -> VideoTab(content)
+                    MainTab.MUSIC -> MusicTab(content)
+                    MainTab.BROWSE -> BrowseTab(onOpenTelegram = { telegram = true }, content)
+                    MainTab.LIBRARY -> LibraryTab(content)
+                    MainTab.MORE -> MoreScreen(content)
+                }
             }
         }
         ExportStrip(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
@@ -115,6 +121,7 @@ fun AppShell() {
             tabs, tab, { it.label }, { it.icon }, { selected = it },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).ledge(), page,
         )
+        if (nowPlaying) NowPlayingSheet(onClosed = { nowPlaying = false })
     }
 }
 
