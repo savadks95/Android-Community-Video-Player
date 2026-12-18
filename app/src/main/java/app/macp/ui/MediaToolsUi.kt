@@ -104,7 +104,7 @@ fun CutSheet(item: LocalItem, onDismiss: () -> Unit) {
         if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show() else onDismiss()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding()) {
             Text("Cut", style = MaterialTheme.typography.headlineSmall)
             Text(item.title, style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)

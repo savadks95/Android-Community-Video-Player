@@ -264,7 +264,7 @@ fun MusicTab(modifier: Modifier = Modifier) {
 
     cutting?.let { CutSheet(it, onDismiss = { cutting = null }) }
     menu?.let { t ->
-        ModalBottomSheet(onDismissRequest = { menu = null }, containerColor = Cinema.Panel) {
+        ModalBottomSheet(onDismissRequest = { menu = null }, containerColor = Cinema.Sheet) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     SongArt(t.song, Modifier.size(48.dp).clip(MaterialTheme.shapes.small))
@@ -288,7 +288,7 @@ fun MusicTab(modifier: Modifier = Modifier) {
     }
 
     pickPlaylistFor?.let { list ->
-        ModalBottomSheet(onDismissRequest = { pickPlaylistFor = null }, containerColor = Cinema.Panel) {
+        ModalBottomSheet(onDismissRequest = { pickPlaylistFor = null }, containerColor = Cinema.Sheet) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 Text("Add ${plural(list.size, "song")} to", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
                 MenuLine(Icons.Rounded.Add, "New playlist") { pickPlaylistFor = null; naming = null to list }

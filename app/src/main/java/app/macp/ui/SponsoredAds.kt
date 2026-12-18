@@ -226,7 +226,7 @@ private fun rememberAdLinkOpener(): (String) -> Unit {
             text = { Text(url) },
             confirmButton = { TextButton(onClick = { pending = null; openUrl(context, url) }) { Text("Open") } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
     return { url ->
@@ -279,7 +279,7 @@ private fun AdMenu(
         IconButton(onClick = { open = true }, Modifier.size(32.dp)) {
             Icon(Icons.Rounded.MoreVert, "Ad options", Modifier.size(18.dp), tint = tint)
         }
-        DropdownMenu(open, { open = false }, containerColor = Cinema.PanelHigh) {
+        DropdownMenu(open, { open = false }, containerColor = Cinema.Dialog) {
             if (info.isNotEmpty()) DropdownMenuItem(text = { Text("Sponsor info") }, onClick = { open = false; showInfo = true })
             if (canReport) DropdownMenuItem(text = { Text("Report ad") }, onClick = { open = false; send(ByteArray(0)) })
         }
@@ -290,7 +290,7 @@ private fun AdMenu(
             title = { Text("Sponsor info") },
             text = { Text(info) },
             confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
     choose?.let { c ->
@@ -309,7 +309,7 @@ private fun AdMenu(
                 }
             },
             confirmButton = { TextButton(onClick = { choose = null }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }

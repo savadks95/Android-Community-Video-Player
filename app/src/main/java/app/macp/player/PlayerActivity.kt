@@ -7,8 +7,11 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Rational
@@ -39,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -129,6 +133,12 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private var telegramItem by mutableStateOf<MediaItem?>(null)
     private var audioOnly by mutableStateOf(false)
     private var inPip by mutableStateOf(false)
+    /** The system allows cross-window blur now (Android 12+; battery saver and some phones turn it off). */
+    private var blurAllowed by mutableStateOf(false)
+    private val blurListener = java.util.function.Consumer<Boolean> { blurAllowed = it }
+    /** The window shows the blurred wallpaper ([showWallpaper]); its original pixel format, to restore. */
+    private var wallpaperShown = false
+    private var opaqueFormat = PixelFormat.OPAQUE
     private var error by mutableStateOf<String?>(null)
     private var currentTitle by mutableStateOf("")
     private var currentSubtitle by mutableStateOf("")
@@ -185,6 +195,11 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
         Cast.getSingletonInstance(this).initialize() // before the Cast button composes
         subtitleScaleState = Settings.subtitleScale
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        opaqueFormat = window.attributes.format
+        if (Build.VERSION.SDK_INT >= 31) {
+            blurAllowed = windowManager.isCrossWindowBlurEnabled
+            windowManager.addCrossWindowBlurEnabledListener(blurListener)
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
@@ -483,7 +498,9 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
     private fun PlayerScreen() {
         val p = player
         val ui = remember(p) { p?.let { TranscodeAwarePlayer(it) } }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val seeThrough = audioOnly && !inPip && blurAllowed && Cinema.theme.palette.glass
+        LaunchedEffect(seeThrough) { showWallpaper(seeThrough) }
+        Box(if (seeThrough) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { context ->
                     PlayerView(context).apply {
@@ -506,7 +523,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
                 modifier = Modifier.fillMaxSize(),
             )
             if (ui != null && !inPip) {
-                if (audioOnly) MusicPlayerScreen(ui, this@PlayerActivity) { FallbackArt(it) } else PlayerOverlay(ui, this@PlayerActivity, false)
+                if (audioOnly) MusicPlayerScreen(ui, this@PlayerActivity, seeThrough) { FallbackArt(it) } else PlayerOverlay(ui, this@PlayerActivity, false)
             }
             // Telegram's video ads (required by the Telegram API terms); hidden, and their timers paused, in picture-in-picture.
             adRef?.takeIf { !audioOnly }?.let { ref ->
@@ -629,6 +646,27 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
      * nearest mode and may ignore it (60 Hz-only panels, or the user's "force 60 Hz" setting). Upgrade: per-mode
      * `preferredDisplayModeId` picking, or `Surface.setFrameRate` with CHANGE_FRAME_RATE_ALWAYS on the video surface.
      */
+    /**
+     * Music on a glass theme: let the wallpaper show, blurred and darkened, through the window. Only ever for music:
+     * video keeps the opaque window (true black, picture-in-picture, no blur cost). Needs Android 12+ with
+     * cross-window blur allowed; [blurListener] turns it back off when battery saver disables blur.
+     */
+    private fun showWallpaper(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 31 || on == wallpaperShown) return
+        wallpaperShown = on
+        if (on) {
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            window.setBackgroundDrawable(ColorDrawable(0x9E0B0E13.toInt())) // ~62% dark veil over the blur
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundBlurRadius(90)
+        } else {
+            window.setBackgroundBlurRadius(0)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+            window.setFormat(opaqueFormat)
+        }
+    }
+
     private fun applyFrameRate() {
         val rate = if (Settings.matchFrameRate && !audioOnly) PlaybackService.videoFrameRate() else 0f
         if (window.attributes.preferredRefreshRate == rate) return
@@ -1007,6 +1045,7 @@ class PlayerActivity : ComponentActivity(), PlayerHost {
             player?.clearMediaItems()
         }
         player?.removeListener(listener)
+        if (Build.VERSION.SDK_INT >= 31) windowManager.removeCrossWindowBlurEnabledListener(blurListener)
         MediaController.releaseFuture(controllerFuture)
         if (telegramRef != null) CoroutineScope(Dispatchers.IO).launch { runCatching { Storage.trim() } }
         super.onDestroy()

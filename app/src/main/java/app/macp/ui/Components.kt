@@ -257,7 +257,7 @@ fun AccountSafetyNotice(service: String, onContinue: () -> Unit, onCancel: (() -
         },
         confirmButton = { TextButton(onClick = onContinue) { Text("Continue") } },
         dismissButton = onCancel?.let { cancel -> { TextButton(onClick = cancel) { Text("Not now") } } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 
@@ -291,7 +291,7 @@ fun DismissibleNotice(
         },
         confirmButton = { TextButton(onClick = { onConfirm(dontShow) }) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 

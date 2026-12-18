@@ -171,7 +171,7 @@ fun LockerScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
                 }) { Text("Move out") }
             },
             dismissButton = { TextButton(onClick = { menu = null; confirmDelete = item }) { Text("Delete", color = Cinema.Danger) } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
     confirmDelete?.let { item ->
@@ -183,7 +183,7 @@ fun LockerScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
                 TextButton(onClick = { confirmDelete = null; scope.launch { Locker.delete(item); refresh++ } }) { Text("Delete", color = Cinema.Danger) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }

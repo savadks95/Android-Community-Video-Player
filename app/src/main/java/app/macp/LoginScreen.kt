@@ -209,7 +209,7 @@ private fun RecommendOwnApiDialog(onDefaults: () -> Unit, onCustom: () -> Unit) 
         },
         confirmButton = { TextButton(onClick = onCustom) { Text("Use My Details") } },
         dismissButton = { TextButton(onClick = onDefaults) { Text("Continue with Defaults") } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 
@@ -300,7 +300,7 @@ private fun ApiHelpDialog(onDismiss: () -> Unit) {
             }) { Text("Open my.telegram.org") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 
@@ -359,7 +359,7 @@ private fun PhoneStep(busy: Boolean, onSubmit: (String) -> Unit) {
             colors = fieldColors(),
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
         )
-        ExposedDropdownMenu(open, { open = false }, containerColor = Cinema.PanelHigh) {
+        ExposedDropdownMenu(open, { open = false }, containerColor = Cinema.Dialog) {
             shown.forEach { c ->
                 DropdownMenuItem(
                     text = { Text("${c.flagEmoji}  ${c.name}") },

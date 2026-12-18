@@ -130,7 +130,7 @@ fun TelegramLockScreen(onUnlocked: () -> Unit, onExit: () -> Unit, onForgot: () 
             },
             confirmButton = { TextButton(onClick = { confirmForgot = false; onForgot() }) { Text("Log out", color = Cinema.Danger) } },
             dismissButton = { TextButton(onClick = { confirmForgot = false }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }
@@ -143,7 +143,7 @@ fun TelegramAccountSheet(onDismiss: () -> Unit, onLogout: () -> Unit) {
     var locked by remember { mutableStateOf(TelegramLock.isSet) }
     var dialog by remember { mutableStateOf<PasswordMode?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             val user = me
             val name = user?.let { "${it.firstName} ${it.lastName}".trim() }.orEmpty()
@@ -247,7 +247,7 @@ private fun PasswordDialog(mode: PasswordMode, onDismiss: () -> Unit, onDone: ()
             TextButton(onClick = ::confirm, enabled = !busy) { Text(if (busy) "Checking…" else if (mode == PasswordMode.REMOVE) "Remove" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 

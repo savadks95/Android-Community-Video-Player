@@ -15,6 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -53,7 +57,17 @@ class Palette(
     val AccentWarm: Brush,
     /** Bottom scrim so titles stay readable over any thumbnail. */
     val Scrim: Brush,
+    /** Bottom sheets. Kept solid even when [Panel] is see-through. */
+    val Sheet: Color = Panel,
+    /** Dialogs and menus. Kept solid even when [PanelHigh] is see-through. */
+    val Dialog: Color = PanelHigh,
+    /**
+     * Set only on a glass theme: the colour of the lit backdrop ([hazeBackdrop]) that pages draw instead of a flat
+     * [Stage], and that Now Playing swaps for the cover's tint ([artTint]).
+     */
+    val Backdrop: Color? = null,
 ) {
+    val glass: Boolean get() = Backdrop != null
     val Accent: Brush = SolidColor(AccentFill)
     /** Ring around the focused or pressed item. */
     val Focus: Color = AccentFill
@@ -99,10 +113,34 @@ private val seatsPalette = Palette(
     Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6050506)),
 )
 
-/** The themes the user can pick ([Settings.theme] stores the ordinal). */
+/**
+ * "Haze": frosted layers over a cool night sky. Surfaces are white at low alpha over a lit slate backdrop (in Now
+ * Playing, the cover's own colour), edges are 1 px light lines rather than shadows, and the accent is plain soft
+ * white. Sheets and dialogs stay solid so their text is crisp. Values are our own (see wiki/log.md, 2026-12-18).
+ */
+private val hazePalette = Palette(
+    Stage = Color(0xFF1B212B),
+    Panel = Color(0x14FFFFFF), // ~8% white: cards, idle chips
+    PanelHigh = Color(0x2BFFFFFF), // ~17% white: selected rows, empty tiles, focused fields
+    Line = Color(0x1FFFFFFF), // ~12% white hairlines
+    AccentFill = Color(0xFFF1F5F9),
+    AccentText = Color(0xFFE4EEF6),
+    OnAccent = Color(0xFF111821),
+    Danger = Color(0xFFFF7A70),
+    Text = Color(0xFFF6F8FB),
+    TextDim = Color(0xFFA7B2BF),
+    AccentWarm = Brush.linearGradient(listOf(Color(0x1FFFFFFF), Color(0x08FFFFFF))),
+    Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE00D1117)),
+    Sheet = Color(0xF61A2029),
+    Dialog = Color(0xFA1F2630),
+    Backdrop = Color(0xFF283140),
+)
+
+/** The themes the user can pick ([Settings.theme] stores the ordinal: append new ones, never reorder). */
 enum class AppTheme(val label: String, internal val palette: Palette) {
     CINEMA("Cinema", cinemaPalette),
     SEATS("Box office", seatsPalette),
+    HAZE("Haze", hazePalette),
 }
 
 /** The live colour set. Backed by [theme] state so swapping it recomposes the whole app. Every field stays `Cinema.X`. */
@@ -131,6 +169,52 @@ object Cinema {
     val Accent get() = p.Accent
     val AccentWarm get() = p.AccentWarm
     val Scrim get() = p.Scrim
+    val Sheet get() = p.Sheet
+    val Dialog get() = p.Dialog
+}
+
+/** A page's background: flat [Cinema.Stage], or on a glass theme its lit [hazeBackdrop]. */
+fun Modifier.stage(): Modifier = Cinema.theme.palette.Backdrop?.let { tint -> hazeBackdrop { tint } } ?: background(Cinema.Stage)
+
+/**
+ * The glass backdrop, painted in the draw phase so an animating [tint] never recomposes: a vertical fall from the
+ * tint to near-black, with a faint white glow up in the top-left like light through frosted glass. [alpha] < 1
+ * lets a blurred wallpaper behind the window show through.
+ */
+fun Modifier.hazeBackdrop(alpha: Float = 1f, tint: () -> Color): Modifier = drawBehind {
+    val c = tint()
+    drawRect(Brush.verticalGradient(0f to c, 0.42f to c.dim(0.56f), 1f to c.dim(0.13f)), alpha = alpha)
+    drawRect(
+        Brush.radialGradient(
+            listOf(Color.White.copy(alpha = 0.085f), Color.Transparent),
+            center = Offset(size.width * 0.2f, size.height * 0.05f), radius = size.maxDimension * 0.72f,
+        ),
+        alpha = alpha,
+    )
+}
+
+private fun Color.dim(f: Float) = Color(red * f, green * f, blue * f, alpha)
+
+/**
+ * Backdrop colour for a cover, from its pixels (a tiny downscale is plenty): the average colour's hue, its
+ * saturation lifted a little but capped, and a fixed dark brightness, so white text reads on every cover.
+ */
+fun artTint(pixels: IntArray): Color {
+    if (pixels.isEmpty()) return hazePalette.Backdrop!!
+    var r = 0L; var g = 0L; var b = 0L
+    for (p in pixels) { r += p shr 16 and 0xFF; g += p shr 8 and 0xFF; b += p and 0xFF }
+    val n = 255f * pixels.size
+    val (rf, gf, bf) = Triple(r / n, g / n, b / n)
+    val max = maxOf(rf, gf, bf)
+    val d = max - minOf(rf, gf, bf)
+    val hue = when {
+        d == 0f -> 0f
+        max == rf -> 60f * ((gf - bf) / d).mod(6f)
+        max == gf -> 60f * ((bf - rf) / d + 2f)
+        else -> 60f * ((rf - gf) / d + 4f)
+    }
+    val sat = if (max == 0f) 0f else d / max
+    return Color.hsv(hue, (sat * 1.25f).coerceAtMost(0.46f), 0.36f)
 }
 
 private fun schemeFor(p: Palette) = darkColorScheme(
@@ -146,13 +230,15 @@ private fun schemeFor(p: Palette) = darkColorScheme(
     surfaceVariant = p.PanelHigh,
     onSurfaceVariant = p.TextDim,
     surfaceContainerLowest = p.Stage,
-    surfaceContainerLow = p.Panel,
-    surfaceContainer = p.Panel,
-    surfaceContainerHigh = p.PanelHigh,
-    surfaceContainerHighest = p.PanelHigh,
+    surfaceContainerLow = p.Sheet,
+    surfaceContainer = p.Sheet,
+    surfaceContainerHigh = p.Dialog,
+    surfaceContainerHighest = p.Dialog,
     outline = p.Line,
     outlineVariant = p.Line,
     error = p.Danger,
+    // Glass gets its depth from hairlines, not tonal elevation (a white tint would wash out the panels).
+    surfaceTint = if (p.glass) Color.Transparent else p.AccentFill,
 )
 
 /** Montserrat (OFL): a wide geometric sans that holds up as heavy title-card type and as small labels. */

@@ -1,7 +1,7 @@
 ---
 tags: [entity, ui, compose]
-sources: [app/src/main/java/app/macp/ui, app/src/main/java/app/macp/player/PlayerControls.kt, app/src/main/java/app/macp/player/MusicPlayerScreen.kt]
-updated: 2026-11-27
+sources: [app/src/main/java/app/macp/ui, app/src/main/java/app/macp/player/PlayerControls.kt, app/src/main/java/app/macp/player/MusicPlayerScreen.kt, app/src/main/java/app/macp/player/PlayerActivity.kt]
+updated: 2026-12-18
 ---
 
 # UI / Compose (`app.macp.ui` + player screens)
@@ -41,7 +41,33 @@ add a SHA-1 disk cache; negative-result `HashSet`s avoid retrying misses.
 ## State
 
 Global singletons + `Store.version: StateFlow<Int>` (bumped per write) drive
-re-query via `produceState(..., version)`. Theme: two dark palettes the user picks, `AppTheme.CINEMA` and `AppTheme.SEATS` ("Box office"), stored as `Settings.theme` (Theme.kt:103-117).
+re-query via `produceState(..., version)`. Theme: three dark palettes the user picks in More → Appearance,
+`AppTheme.CINEMA`, `AppTheme.SEATS` ("Box office") and `AppTheme.HAZE` ("Haze"), stored as the `Settings.theme`
+ordinal (append new entries, never reorder). Every call site reads `Cinema.X`.
+
+## Glass theme ("Haze")
+
+A `Palette` with `Backdrop` set is a glass theme (`Palette.glass`). Built 2026-12-18 from the clean-room spec only
+(see [[log]]); the values are ours.
+
+- **Surfaces:** `Panel`/`PanelHigh`/`Line` are white at low alpha (~8 / ~17 / ~12%), so cards and chips are
+  see-through over the backdrop. Accent is soft white with dark ink on it. No tonal elevation (`surfaceTint`
+  transparent); depth comes from hairlines.
+- **Sheets and dialogs stay solid:** every `containerColor` uses `Cinema.Sheet` (bottom sheets) or `Cinema.Dialog`
+  (dialogs, menus), and the scheme's `surfaceContainer*` map to them. They default to `Panel`/`PanelHigh`, so Cinema
+  and Box office look unchanged. **New sheets/dialogs must use these, not `Panel`/`PanelHigh`**, or they turn
+  see-through on Haze.
+- **Backdrop:** page roots (`AppShell`, `TelegramRoot`) use `Modifier.stage()`: flat `Stage`, or on glass
+  `hazeBackdrop` (vertical fall tint → near-black plus a faint top-left white glow, painted in `drawBehind` so an
+  animating tint never recomposes).
+- **Now Playing tint:** `MusicPlayerScreen` (stacked layouts) downsizes the cover to 12×12 on
+  `Dispatchers.Default`, `artTint` keeps the average's hue, lifts saturation ×1.25 capped at 0.46, fixes brightness
+  at 0.36; the colour animates over 650 ms (FastOutSlowIn). No cover → the theme's slate `Backdrop`. Immersive layout
+  still uses the cover itself. Check: `ArtTintTest`.
+- **Wallpaper blur (Android 12+):** `PlayerActivity.showWallpaper` makes the window translucent, adds
+  `FLAG_SHOW_WALLPAPER`, a ~62% dark veil and `setBackgroundBlurRadius(90)`, only while audio-only, not in PiP, on a
+  glass theme and while `isCrossWindowBlurEnabled` (tracked by `addCrossWindowBlurEnabledListener`, since battery
+  saver turns blur off). Video always gets the opaque black window back.
 
 ## Seasonal effects (hidden extra)
 

@@ -174,7 +174,7 @@ fun DropItScreen(initial: List<String>, onExit: () -> Unit, modifier: Modifier =
             },
             confirmButton = { TextButton(onClick = { session.answer(true) }) { Text("Accept") } },
             dismissButton = { TextButton(onClick = { session.answer(false) }) { Text("Decline") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }

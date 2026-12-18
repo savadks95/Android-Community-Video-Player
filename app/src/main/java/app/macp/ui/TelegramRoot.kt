@@ -124,7 +124,7 @@ fun TelegramRoot(onExit: () -> Unit, onAccount: () -> Unit) {
     BackHandler(openChat == null && tab != Tab.HOME) { tab = Tab.HOME }
     BackHandler(openChat == null && tab == Tab.HOME) { onExit() }
 
-    Box(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    Box(Modifier.fillMaxSize().stage()) {
         val content = Modifier.fillMaxSize().statusBarsPadding()
         val chat = openChat
         if (chat != null) {
@@ -255,7 +255,7 @@ private fun MediaSheet(item: MediaItem, progress: Progress?, onPlay: () -> Unit,
         offline = runCatching { Library.downloads().any { it.key == item.key } }.getOrDefault(false)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TdImage(

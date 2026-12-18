@@ -474,7 +474,7 @@ private fun IdentifySheet(kind: String, name: String, year: Int?, onDismiss: () 
         value = null
         value = runCatching { withContext(Dispatchers.IO) { Tmdb.candidates(kind, query.trim(), yearText.trim().toIntOrNull()) } }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Sheet) {
         LazyColumn(Modifier.padding(horizontal = 16.dp).navigationBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Text("Fix match", style = MaterialTheme.typography.headlineSmall)

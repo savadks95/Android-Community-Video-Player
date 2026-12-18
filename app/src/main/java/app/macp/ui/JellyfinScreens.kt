@@ -246,10 +246,10 @@ fun JellyfinSignInSheet(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
                 }) { Text("Use HTTP") }
             },
             dismissButton = { TextButton(onClick = { httpAddress = null }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding()) {
             Text("Jellyfin server", style = MaterialTheme.typography.headlineSmall)
             Text(

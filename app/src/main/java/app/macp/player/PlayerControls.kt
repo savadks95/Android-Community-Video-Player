@@ -416,10 +416,10 @@ fun PlayerOverlay(player: Player, host: PlayerHost, audioOnly: Boolean) {
     }
 
     when (sheet) {
-        Sheet.TRACKS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { TracksSheet(player, host) }
-        Sheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { OptionsSheet(player, timers, host) { sheet = Sheet.EQUALIZER } }
+        Sheet.TRACKS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) { TracksSheet(player, host) }
+        Sheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) { OptionsSheet(player, timers, host) { sheet = Sheet.EQUALIZER } }
         Sheet.EQUALIZER -> ModalBottomSheet(
-            onDismissRequest = { sheet = null }, containerColor = Cinema.Panel,
+            onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) { EqualizerSheet() }
         null -> Unit
@@ -923,7 +923,7 @@ private fun SubtitleSearchDialog(host: PlayerHost, onDismiss: () -> Unit, onSear
             ) { Text("Search") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = Cinema.PanelHigh,
+        containerColor = Cinema.Dialog,
     )
 }
 

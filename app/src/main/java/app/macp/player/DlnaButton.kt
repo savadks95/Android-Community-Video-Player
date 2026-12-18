@@ -63,7 +63,7 @@ private fun DlnaSheet(current: DlnaDevice?, onDismiss: () -> Unit) {
         value = null
         value = Dlna.search(context)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding()) {
             Text("Play on a TV", style = MaterialTheme.typography.headlineSmall)
             Text(

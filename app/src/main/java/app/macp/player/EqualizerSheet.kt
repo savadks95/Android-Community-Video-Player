@@ -257,7 +257,7 @@ private fun BandSlider(label: String, db: Float, lit: Boolean, onChange: (Float)
             drawLine(accent, Offset(cx, y(0f)), Offset(cx, y(db)), track, StrokeCap.Round)
             if (focused) drawCircle(Color.White.copy(alpha = 0.25f), 15.dp.toPx(), Offset(cx, y(db)))
             drawCircle(accent, 9.dp.toPx(), Offset(cx, y(db)))
-            drawCircle(Cinema.Panel, 3.dp.toPx(), Offset(cx, y(db)))
+            drawCircle(Cinema.Sheet, 3.dp.toPx(), Offset(cx, y(db)))
         }
         Text(label, style = CaptionStyle, color = Cinema.TextDim, textAlign = TextAlign.Center)
     }

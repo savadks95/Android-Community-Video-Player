@@ -1,11 +1,16 @@
 package app.macp.player
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.annotation.OptIn
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,7 +91,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import app.macp.data.Settings
 import app.macp.ui.Cinema
+import app.macp.ui.artTint
 import app.macp.ui.formatDuration
+import app.macp.ui.hazeBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -104,7 +112,8 @@ private enum class MusicLayout(val label: String, val blurb: String) {
  * Now Playing for music: cover art (from the file's tags, else [fallbackArt]) over a blurred copy of itself,
  * title / artist / album, seek bar, shuffle and repeat, and the equalizer, sleep timer, speed and queue.
  * Swipe the cover sideways to skip. The arrangement follows [Settings.musicLayout]. Clean-room design; the
- * sheets are the video player's own.
+ * sheets are the video player's own. On a glass theme the backdrop is the cover's tint instead of a blurred
+ * copy; [seeThrough] means the window shows the blurred wallpaper, so the screen paints no solid background.
  */
 /**
  * A counter bumped on every Player event. Read it in composition to re-read live player state
@@ -127,7 +136,7 @@ fun rememberPlayerEvents(player: Player): Int {
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @OptIn(UnstableApi::class)
 @Composable
-fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable (Modifier) -> Unit) {
+fun MusicPlayerScreen(player: Player, host: PlayerHost, seeThrough: Boolean = false, fallbackArt: @Composable (Modifier) -> Unit) {
     val version = rememberPlayerEvents(player)
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -167,12 +176,28 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
     val playing = player.isPlaying
     val buffering = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
     val setFeedback: (String) -> Unit = { feedback = it }
+    // Glass theme: the backdrop takes the cover's tint, worked out off the main thread from a 12×12 downscale.
+    val haze = Cinema.theme.palette.Backdrop
+    val coverTint by produceState<Color?>(null, art, haze) {
+        value = art?.takeIf { haze != null }?.let { a ->
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val small = Bitmap.createScaledBitmap(a.asAndroidBitmap(), 12, 12, true)
+                    artTint(IntArray(144).also { small.getPixels(it, 0, 12, 0, 0, 12, 12) })
+                }.getOrNull()
+            }
+        }
+    }
+    val tint by animateColorAsState(coverTint ?: haze ?: Cinema.Stage, tween(650, easing = FastOutSlowInEasing), label = "tint")
 
-    Box(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    Box(if (seeThrough) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Cinema.Stage)) {
         if (layout == MusicLayout.IMMERSIVE && art != null) {
             // Immersive: the cover is the whole backdrop, under scrims so the top bar and docked controls stay readable.
             Image(art!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent, Color.Black.copy(alpha = 0.88f)))))
+        } else if (haze != null) {
+            // Glass: the tinted gradient, thinner when the blurred wallpaper shows through the window.
+            Box(Modifier.fillMaxSize().hazeBackdrop(if (seeThrough) 0.62f else 1f) { tint })
         } else {
             // Stacked: a blurred copy of the cover (Android 12+ can blur) under a dark wash so text stays readable.
             art?.takeIf { Build.VERSION.SDK_INT >= 31 }?.let {
@@ -221,15 +246,15 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, fallbackArt: @Composable
     }
 
     when (sheet) {
-        MusicSheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) {
+        MusicSheet.OPTIONS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) {
             OptionsSheet(player, timers, host) { sheet = MusicSheet.EQUALIZER }
         }
         MusicSheet.EQUALIZER -> ModalBottomSheet(
-            onDismissRequest = { sheet = null }, containerColor = Cinema.Panel,
+            onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) { EqualizerSheet() }
-        MusicSheet.QUEUE -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) { QueueSheet(player, version) }
-        MusicSheet.LAYOUT -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Panel) {
+        MusicSheet.QUEUE -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) { QueueSheet(player, version) }
+        MusicSheet.LAYOUT -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) {
             LayoutSheet(layout) { picked -> layout = picked; Settings.musicLayout = picked.ordinal; sheet = null }
         }
         null -> Unit
@@ -256,6 +281,7 @@ private fun SwipeCover(player: Player, art: ImageBitmap?, title: String, fallbac
     var drag by remember { mutableFloatStateOf(0f) }
     Box(
         modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp))
+            .then(if (Cinema.theme.palette.glass) Modifier.border(1.dp, Cinema.Line, RoundedCornerShape(22.dp)) else Modifier) // glass edge
             .pointerInput(player) {
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },

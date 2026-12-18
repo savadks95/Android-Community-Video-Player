@@ -672,3 +672,32 @@ Owner asked to replace the hero TV with a phone or tablet. A landscape tablet wa
 corners, side camera, no stand: with a stand it read as a desktop monitor); screen sprites renamed `tv-*` →
 `screen-*`; the TV-only static flash and CRT scanlines removed; copy now says sources instead of channels.
 The on-screen label is screen-reader-only (the Now playing bar shows the name). Inspector: 0 FAIL. See [[website]].
+
+## [2026-12-18] feature | "Haze" glass theme with cover tint (clean room)
+**Provenance.** Built only from `D:\Savad\MyownMusicPayer\CLEANROOM_SPEC.md` section 1, by a session that never
+opened, listed or searched the decompiled MinioS code (`decompiled_*`) or its APK, never looked at the app, and used
+only public Android/Compose docs plus MACP's own code. The spec's numbers were treated as rough ranges; every value
+below is our own pick. Our name ("Haze"), our icons (Material Rounded, already in the app), our font (Montserrat).
+
+**What.** New `AppTheme.HAZE` (appended, so saved ordinals keep their meaning). `Palette` gained `Sheet`, `Dialog`
+(default to `Panel`/`PanelHigh`, so Cinema and Box office are unchanged) and `Backdrop` (non-null = glass). Every
+sheet/dialog/menu `containerColor` moved to `Cinema.Sheet`/`Cinema.Dialog` (mechanical token swap across ~20
+files) so they stay solid when `Panel` is see-through. `Modifier.stage()` for page roots, `hazeBackdrop` and
+`artTint` in Theme.kt; Now Playing tint in `MusicPlayerScreen`; wallpaper blur in `PlayerActivity.showWallpaper`
+(music only; video keeps the opaque window). See [[ui-compose]] "Glass theme".
+
+**Values we chose.**
+- Stage `#1B212B`; backdrop slate `#283140` (no cover); Text `#F6F8FB`; TextDim `#A7B2BF`; Accent fill `#F1F5F9`,
+  accent text `#E4EEF6`, ink on accent `#111821`; Danger `#FF7A70`.
+- Surfaces: Panel white α 0x14 (~8%), PanelHigh α 0x2B (~17%), Line α 0x1F (~12%); Sheet `#F61A2029` (~96%),
+  Dialog `#FA1F2630` (~98%). No tonal elevation; 1 dp `Line` border on the Now Playing cover.
+- Backdrop gradient: tint at 0 → tint×0.56 at 0.42 → tint×0.13 at 1; white radial glow α 0.085 centred at
+  (20% w, 5% h), radius 0.72 × the longer side.
+- Cover tint: 12×12 downscale on `Dispatchers.Default`, average → HSV, saturation ×1.25 capped 0.46, brightness
+  fixed 0.36; animates over 650 ms, FastOutSlowIn.
+- Wallpaper blur (API 31+, `isCrossWindowBlurEnabled` + listener): radius 90 px, window veil `#9E0B0E13` (~62%),
+  gradient drawn at α 0.62 over it.
+
+Verified: `assembleDebug` OK, `ArtTintTest` 3/3 pass, installed on the A142 (`adb install -r` Success). The owner
+then tested it by hand on the A142 (theme pick, per-song tint, sheets, video unaffected): all fine. The A142 reports `mBlurEnabled=false` (no SurfaceFlinger background
+blur), so it shows the opaque-gradient fallback; the wallpaper-blur path is untested on any device.

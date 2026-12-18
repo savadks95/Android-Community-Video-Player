@@ -764,7 +764,7 @@ fun BrowseTab(onOpenTelegram: () -> Unit, modifier: Modifier = Modifier) {
                 }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { removeDrive = null }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }
@@ -819,7 +819,7 @@ private fun AddDriveSheet(onDismiss: () -> Unit, onAdded: (NetworkDrive) -> Unit
         }
     }
     // Fully open: half height would hide the Connect button under the form.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding()) {
             Text("Add network drive", style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -1004,7 +1004,7 @@ private fun NetworkBrowser(dir: Uri, onNavigate: (String?) -> Unit, onSend: (Lis
             text = { Text("Selected files are deleted from the drive. Folders and everything inside them go too. This can't be undone.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; doDelete() }) { Text("Delete", color = Cinema.Danger) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }
@@ -1147,7 +1147,7 @@ private fun FileBrowser(dir: File, roots: List<String>, onNavigate: (String?) ->
             text = { Text("Selected files are removed from this phone. Folders and everything inside them are deleted too. This can't be undone.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; doDelete() }) { Text("Delete", color = Cinema.Danger) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }
@@ -1217,7 +1217,7 @@ private fun NetworkSheet(onDismiss: () -> Unit) {
         // live: endless, so never downloaded ahead, resumed or kept in history (like internet radio).
         context.startActivity(PlayerActivity.intent(context, listOf(c.url), listOf(c.name), 0, live = true))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Sheet) {
         val all = channels
         if (all != null) {
             val term = filter.trim()

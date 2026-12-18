@@ -394,7 +394,7 @@ private fun StorageSheet(onDismiss: () -> Unit) {
     var clearing by remember { mutableStateOf(false) }
     val usage by produceState<Storage.Usage?>(null, reload) { value = runCatching { Storage.usage() }.getOrNull() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Cinema.Sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text("Storage", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(16.dp))

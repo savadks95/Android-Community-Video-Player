@@ -98,7 +98,7 @@ fun AppShell() {
         return
     }
     BackHandler(tab != MainTab.VIDEO) { selected = MainTab.VIDEO }
-    SeasonalBox(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    SeasonalBox(Modifier.fillMaxSize().stage()) {
         val content = Modifier.fillMaxSize().statusBarsPadding()
         when (tab) {
             MainTab.VIDEO -> VideoTab(content)
@@ -145,7 +145,7 @@ fun TelegramSection(onExit: () -> Unit) {
         }
     }
 
-    SeasonalBox(Modifier.fillMaxSize().background(Cinema.Stage)) {
+    SeasonalBox(Modifier.fillMaxSize().stage()) {
         if (!unlocked) {
             TelegramLockScreen(
                 onUnlocked = { TelegramLock.unlockedThisVisit = true; unlocked = true },
@@ -176,7 +176,7 @@ fun TelegramSection(onExit: () -> Unit) {
                 }) { Text("Log out") }
             },
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } },
-            containerColor = Cinema.PanelHigh,
+            containerColor = Cinema.Dialog,
         )
     }
 }
