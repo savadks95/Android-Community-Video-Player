@@ -1,6 +1,6 @@
 ---
 tags: [entity, player, media3]
-sources: [app/src/main/java/app/macp/player]
+sources: [app/src/main/java/app/macp/player, app/src/main/AndroidManifest.xml]
 updated: 2026-12-18
 ---
 
@@ -49,6 +49,23 @@ is a remote via `MediaController`. See [[architecture]].
   all. User-triggered only (free API credits); picks cached 30 days and re-attached
   on replay with no network (`PlayerActivity.reattachCachedSubtitle`). UI in
   `OnlineSubtitleSection` (PlayerControls).
+
+## Android Auto browsing (2026-12-18)
+
+`PlaybackService` is a `MediaLibraryService`; its session is a `MediaLibrarySession` whose callback is `CarLibrary`
+(CarLibrary.kt). Manifest: the service also answers `androidx.media3.session.MediaLibraryService` and
+`android.media.browse.MediaBrowserService`, and `<meta-data com.google.android.gms.car.application>` points at
+`res/xml/automotive_app_desc.xml` (`uses name="media"`). Access is still `onGetSession` (own app or trusted controller).
+- Tree: Recently played (history ∩ songs, 100), Playlists, Albums, Artists, All songs, Radio favourites (only while
+  Internet radio is unlocked). Song lists start with "Play all". Plain list style, no cover art in lists.
+- Only MediaStore songs (`LocalMedia.songs`, cached 60 s) are listed, so Locker files never appear; playlist paths
+  missing from MediaStore drop out.
+- Ids: `<list>\u001F<path|station uuid|*>` (`CarTree.entry/split`). `onSetMediaItems` turns a picked entry into its
+  whole list from that song (resuming like the player); a voice query (empty id + `requestMetadata.searchQuery`)
+  becomes `CarTree.voice` (a playlist graded `Fuzzy.CONTAINS` or better, else the matching songs). Car search and
+  voice use `data/Fuzzy.kt`, the same romanised-name matcher as the Music tab's search. Items that already carry a
+  URI (the app's own screens) pass straight through to Media3's defaults.
+- tails: car plays aren't written to history (the player screen does that); no album art in lists. Check: `CarTreeTest`.
 
 ## Lyrics (2026-12-18)
 

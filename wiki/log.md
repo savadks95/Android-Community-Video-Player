@@ -763,3 +763,16 @@ CONTAINS > SIMILAR: each typed word is a word's start or within 1 edit (4+ lette
 for ≥ 3/5 of the words), `filter` (best grade first, ties keep order). Used by the Music tab's search (now `remember`ed
 per query) and, from the Android Auto change, by the car's search and voice "play X". Verified: 78/78 unit tests
 (`FuzzyTest` 3/3), `assembleDebug` OK, installed on the A142; not yet tried on screen.
+
+## [2026-12-18] feature | Android Auto browsing (clean-room spec §4)
+**Provenance.** Built from `CLEANROOM_SPEC.md` section 4 only, by the session that never opened the decompiled MinioS
+code or its APK, plus Media3 1.11.1 class signatures (javap) and our own code. Tree and values ours.
+
+**What.** `PlaybackService` now extends `MediaLibraryService` with `CarLibrary` as the library callback; manifest adds
+the browse actions and the `automotive_app_desc` meta-data. Tree: Recently played (cap 100), Playlists, Albums,
+Artists, All songs, Radio favourites (unlocked only); "Play all" heads each song list; list content style; pages
+honour the car's page size. Search and voice "play X" use `Fuzzy` (a playlist graded CONTAINS or better, else the
+matching songs). Locker files never appear (MediaStore only). Reused: `albums()`/`artists()` from MusicScreens (made
+internal). Not done: album art in lists, history for car plays, Telegram downloads.
+Verified: 78/78 unit tests (`CarTreeTest` 4/4), `assembleDebug` OK, installed on the A142, the phone lists
+PlaybackService as a MediaBrowserService; not yet tried in a car or the Desktop Head Unit.

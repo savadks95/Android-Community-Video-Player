@@ -137,13 +137,13 @@ import kotlinx.coroutines.withContext
 
 private enum class MusicView(val label: String) { SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), PLAYLISTS("Playlists") }
 
-private class AlbumGroup(val key: String, val name: String, val artist: String, val songs: List<LocalItem>)
-private class ArtistGroup(val name: String, val songs: List<LocalItem>)
+internal class AlbumGroup(val key: String, val name: String, val artist: String, val songs: List<LocalItem>)
+internal class ArtistGroup(val name: String, val songs: List<LocalItem>)
 
-private const val UNKNOWN_ARTIST = "Unknown artist"
+internal const val UNKNOWN_ARTIST = "Unknown artist"
 private const val UNKNOWN_ALBUM = "Unknown album"
 
-private fun List<LocalItem>.albums(): List<AlbumGroup> =
+internal fun List<LocalItem>.albums(): List<AlbumGroup> =
     groupBy { if (it.albumId > 0) "id:${it.albumId}" else "${it.album}|${it.artist}" }
         .map { (key, songs) ->
             val ordered = songs.sortedWith(compareBy({ it.track.takeIf { t -> t > 0 } ?: Int.MAX_VALUE }, { it.title.lowercase() }))
@@ -152,7 +152,7 @@ private fun List<LocalItem>.albums(): List<AlbumGroup> =
         }
         .sortedBy { it.name.lowercase() }
 
-private fun List<LocalItem>.artists(): List<ArtistGroup> =
+internal fun List<LocalItem>.artists(): List<ArtistGroup> =
     groupBy { it.artist ?: UNKNOWN_ARTIST }
         .map { (name, songs) -> ArtistGroup(name, songs) }
         .sortedBy { it.name.lowercase() }

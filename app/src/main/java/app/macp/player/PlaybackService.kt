@@ -24,8 +24,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import app.macp.MainActivity
 import app.macp.Telegram
 import app.macp.data.Settings
@@ -34,11 +34,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Owns the one ExoPlayer, so playback survives the player screen (music in the background, PiP).
- * [PlayerActivity] drives it through a MediaController.
+ * [PlayerActivity] drives it through a MediaController; Android Auto also browses the music through it ([CarLibrary]).
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private var car: CarLibrary? = null
     private var castPlayer: Player? = null // the phone's player (Chromecast-aware); the session's player unless on a DLNA TV
 
     companion object {
@@ -176,7 +177,9 @@ class PlaybackService : MediaSessionService() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, castPlayer).setSessionActivity(openApp).build()
+        val library = CarLibrary(this)
+        session = MediaLibrarySession.Builder(this, castPlayer, library).setSessionActivity(openApp).build()
+        car = library
         this.castPlayer = castPlayer
         switchDlna = ::switchDlna
     }
@@ -215,8 +218,9 @@ class PlaybackService : MediaSessionService() {
     // The service is exported so media controllers can bind, but not every installed app may read what's playing
     // (titles from private Telegram chats) or drive it. Allowed: this app (player screen, notification) and trusted
     // controllers — system apps, or apps granted MEDIA_CONTENT_CONTROL or notification access (Android Auto, Wear).
-    // The lock screen, shade and Bluetooth use the platform session, which this doesn't affect.
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+    // The lock screen, shade and Bluetooth use the platform session, which this doesn't affect. Browsing the music
+    // ([CarLibrary]) is behind the same check.
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         session.takeIf { controllerInfo.packageName == packageName || controllerInfo.isTrusted }
 
     // Swiping the app away stops a paused/finished player instead of leaving a dead notification.
@@ -233,6 +237,8 @@ class PlaybackService : MediaSessionService() {
         switchDlna = null
         dlnaDevice.value = null
         StreamCache.cancel()
+        car?.release()
+        car = null
         AudioFx.release()
         CastServer.stop()
         session?.run {

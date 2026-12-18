@@ -50,6 +50,11 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.MACP">
 
+        <!-- Android Auto: MACP is a media app the car can browse (PlaybackService / CarLibrary). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -91,6 +96,9 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- Browsing (CarLibrary): Media3's own interface and the platform one Android Auto binds to. -->
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>
