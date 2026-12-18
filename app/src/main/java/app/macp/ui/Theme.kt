@@ -17,9 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -194,6 +201,27 @@ fun Modifier.hazeBackdrop(alpha: Float = 1f, tint: () -> Color): Modifier = draw
 }
 
 private fun Color.dim(f: Float) = Color(red * f, green * f, blue * f, alpha)
+
+/** A page recorded into a [layer] as it draws, so a floating bar can show it blurred behind itself ([PillNavBar]). */
+@Stable
+class PageLayer internal constructor(internal val layer: GraphicsLayer) {
+    /** Where the page sits in the window. Plain field: it's only read while drawing. */
+    internal var origin = Offset.Zero
+}
+
+@Composable
+fun rememberPageLayer(): PageLayer {
+    val layer = rememberGraphicsLayer()
+    return remember(layer) { PageLayer(layer) }
+}
+
+/** On a glass theme, draws this page into [page] too (one display list, reused by the bar's blur). */
+fun Modifier.recordPage(page: PageLayer): Modifier = if (!Cinema.theme.palette.glass) this else
+    onGloballyPositioned { page.origin = it.positionInWindow() }
+        .drawWithContent {
+            page.layer.record { this@drawWithContent.drawContent() }
+            drawLayer(page.layer)
+        }
 
 /**
  * Backdrop colour for a cover, from its pixels (a tiny downscale is plenty): the average colour's hue, its

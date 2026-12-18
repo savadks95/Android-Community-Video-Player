@@ -100,17 +100,20 @@ fun AppShell() {
     BackHandler(tab != MainTab.VIDEO) { selected = MainTab.VIDEO }
     SeasonalBox(Modifier.fillMaxSize().stage()) {
         val content = Modifier.fillMaxSize().statusBarsPadding()
-        when (tab) {
-            MainTab.VIDEO -> VideoTab(content)
-            MainTab.MUSIC -> MusicTab(content)
-            MainTab.BROWSE -> BrowseTab(onOpenTelegram = { telegram = true }, content)
-            MainTab.LIBRARY -> LibraryTab(content)
-            MainTab.MORE -> MoreScreen(content)
+        val page = rememberPageLayer()
+        Box(Modifier.fillMaxSize().recordPage(page)) {
+            when (tab) {
+                MainTab.VIDEO -> VideoTab(content)
+                MainTab.MUSIC -> MusicTab(content)
+                MainTab.BROWSE -> BrowseTab(onOpenTelegram = { telegram = true }, content)
+                MainTab.LIBRARY -> LibraryTab(content)
+                MainTab.MORE -> MoreScreen(content)
+            }
         }
         ExportStrip(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
         PillNavBar(
             tabs, tab, { it.label }, { it.icon }, { selected = it },
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).ledge(),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).ledge(), page,
         )
     }
 }

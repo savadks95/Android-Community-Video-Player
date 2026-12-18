@@ -701,3 +701,11 @@ files) so they stay solid when `Panel` is see-through. `Modifier.stage()` for pa
 Verified: `assembleDebug` OK, `ArtTintTest` 3/3 pass, installed on the A142 (`adb install -r` Success). The owner
 then tested it by hand on the A142 (theme pick, per-song tint, sheets, video unaffected): all fine. The A142 reports `mBlurEnabled=false` (no SurfaceFlinger background
 blur), so it shows the opaque-gradient fallback; the wallpaper-blur path is untested on any device.
+
+## [2026-12-18] feature | Frosted bottom dock on Haze
+Owner asked for the bottom menu bar to be more blurred on the Haze theme. The dock (`PillNavBar`) was 8% white over
+the page, so content showed sharp through it. Now, on a glass theme, the page (`AppShell` tabs, Telegram tabs) is
+recorded into a `GraphicsLayer` (`recordPage`/`rememberPageLayer` in Theme.kt) and the dock draws that layer, offset to
+its own position, with a 24 dp `BlurEffect` (TileMode.Clamp) and a 50% `Stage` veil, under the existing Panel fill and
+hairline. Built from public Compose docs (GraphicsLayer record/drawLayer, RenderEffect); values ours. Cinema and Box
+office unchanged. Verified: `assembleDebug` OK, installed on the A142; on-screen look not yet checked by the owner.

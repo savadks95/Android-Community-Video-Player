@@ -63,7 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,15 +135,18 @@ fun TelegramRoot(onExit: () -> Unit, onAccount: () -> Unit) {
         if (chat != null) {
             ChatScreen(chat, { openChat = null }, actions, content)
         } else {
-            when (tab) {
-                Tab.HOME -> HomeScreen(freshPager, actions, { openChat = it }, content, onAccount)
-                Tab.CHATS -> ChatsScreen({ openChat = it }, content)
-                Tab.SEARCH -> SearchScreen(actions, content)
-                Tab.LIBRARY -> LibraryScreen(actions, onAccount, content)
+            val page = rememberPageLayer()
+            Box(Modifier.fillMaxSize().recordPage(page)) {
+                when (tab) {
+                    Tab.HOME -> HomeScreen(freshPager, actions, { openChat = it }, content, onAccount)
+                    Tab.CHATS -> ChatsScreen({ openChat = it }, content)
+                    Tab.SEARCH -> SearchScreen(actions, content)
+                    Tab.LIBRARY -> LibraryScreen(actions, onAccount, content)
+                }
             }
             PillNavBar(
                 Tab.entries, tab, { it.label }, { it.icon }, { tab = it },
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp), page,
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onExit).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -166,7 +174,8 @@ private fun downloadStatus(file: TdApi.File): String {
 /**
  * Floating dock: every tab shows its glyph and a small caption; one projector-amber pill slides under the
  * selected glyph. Its two ends ride separate springs (the leading end quicker), so the pill stretches toward
- * the new tab and settles: fluid, not a jump. [leading] sits before the tabs.
+ * the new tab and settles: fluid, not a jump. [leading] sits before the tabs. On a glass theme with a [page]
+ * (see [recordPage]) the dock is frosted: the page under it shows through blurred (Android 12+; plain veil before).
  */
 @Composable
 fun <T> PillNavBar(
@@ -176,8 +185,10 @@ fun <T> PillNavBar(
     icon: (T) -> ImageVector,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    page: PageLayer? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val frost = rememberGraphicsLayer()
     // Where each glyph capsule sits (window coordinates) and where the bar starts, to aim the pill.
     val capsules = remember { mutableStateMapOf<Int, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -200,6 +211,16 @@ fun <T> PillNavBar(
     Row(
         modifier
             .clip(RoundedCornerShape(50))
+            .then(
+                if (page == null || !Cinema.theme.palette.glass) Modifier
+                else Modifier.drawBehind {
+                    // The page right under the dock, blurred, then a dark veil so the captions read over any picture.
+                    frost.renderEffect = BlurEffect(24.dp.toPx(), 24.dp.toPx(), TileMode.Clamp)
+                    frost.record { translate(page.origin.x - origin.x, page.origin.y - origin.y) { drawLayer(page.layer) } }
+                    drawLayer(frost)
+                    drawRect(Cinema.Stage.copy(alpha = 0.5f))
+                },
+            )
             .background(Cinema.Panel)
             .border(1.dp, Cinema.Line, RoundedCornerShape(50))
             .onGloballyPositioned { origin = it.positionInWindow() }

@@ -68,6 +68,10 @@ A `Palette` with `Backdrop` set is a glass theme (`Palette.glass`). Built 2026-1
   `FLAG_SHOW_WALLPAPER`, a ~62% dark veil and `setBackgroundBlurRadius(90)`, only while audio-only, not in PiP, on a
   glass theme and while `isCrossWindowBlurEnabled` (tracked by `addCrossWindowBlurEnabledListener`, since battery
   saver turns blur off). Video always gets the opaque black window back.
+- **Frosted dock:** `PillNavBar(page = ...)` on glass draws the page under it blurred (24 dp `BlurEffect`, Clamp)
+  under a 50% `Stage` veil. The page is recorded once with `Modifier.recordPage(rememberPageLayer())` (a
+  `GraphicsLayer`; the dock re-draws the same display list, so scrolling updates it without re-recording). The bar
+  must sit outside the recorded Box. Android 11 and older: no blur, just the veil.
 
 ## Seasonal effects (hidden extra)
 
