@@ -1,7 +1,7 @@
 ---
 tags: [entity, player, media3]
 sources: [app/src/main/java/app/macp/player]
-updated: 2026-12-07
+updated: 2026-12-18
 ---
 
 # Player engine (`app.macp.player`)
@@ -49,6 +49,21 @@ is a remote via `MediaController`. See [[architecture]].
   all. User-triggered only (free API credits); picks cached 30 days and re-attached
   on replay with no network (`PlayerActivity.reattachCachedSubtitle`). UI in
   `OnlineSubtitleSection` (PlayerControls).
+
+## Lyrics (2026-12-18)
+
+`Lyrics.find` (Lyrics.kt), asked by Now Playing's **Lyrics** tool (`LyricsSheet` in MusicPlayerScreen.kt), takes the
+first source that has lyrics:
+1. **Tags** via `PlaybackService.currentTags()` (the ExoPlayer's `Format.metadata`; tags don't cross to a
+   `MediaController`). Media3 1.11 has no USLT parser, so MP3 `USLT` arrives as a `BinaryFrame` decoded by `usltText`;
+   MP4 `©lyr` is a `TextInformationFrame("USLT")`; also `TXXX` LYRICS/UNSYNCED LYRICS and Vorbis `LYRICS`.
+2. **Sidecar** `Song.lrc` / `Song.LRC` beside a `file://` song.
+3. **LRCLIB** (`/api/get`, then `/api/search`), only when the sheet opens and never for Locker songs or radio.
+   Names are cleaned (`cleanTitle`/`cleanArtist`/`queryNames`); a record is accepted only if not instrumental,
+   title words overlap ≥ 0.6, artist ≥ 0.5, and length within 8 s; synced beats plain. Results and misses are
+   cached in `cacheDir/lyrics/<sha1(mediaId)>` (empty file = miss, re-asked after 14 days); network errors aren't.
+`parse` handles LRC (several stamps per line, info tags, word stamps) or plain text. Check: `LyricsTest`. The privacy
+policy lists LRCLIB. `MetadataRetriever` isn't in the Media3 modules we ship (1.11), hence the service accessor.
 
 ## DLNA casting (2026-12-15)
 

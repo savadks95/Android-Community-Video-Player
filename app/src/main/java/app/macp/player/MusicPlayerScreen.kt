@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -62,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +85,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,6 +94,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import app.macp.data.Settings
+import app.macp.local.Locker
 import app.macp.ui.Cinema
 import app.macp.ui.artTint
 import app.macp.ui.formatDuration
@@ -99,7 +104,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-private enum class MusicSheet { OPTIONS, EQUALIZER, QUEUE, LAYOUT }
+private enum class MusicSheet { OPTIONS, EQUALIZER, QUEUE, LAYOUT, LYRICS }
 
 /** Now Playing arrangements the user can pick ([Settings.musicLayout] stores the ordinal). */
 private enum class MusicLayout(val label: String, val blurb: String) {
@@ -257,6 +262,10 @@ fun MusicPlayerScreen(player: Player, host: PlayerHost, seeThrough: Boolean = fa
         MusicSheet.LAYOUT -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet) {
             LayoutSheet(layout) { picked -> layout = picked; Settings.musicLayout = picked.ordinal; sheet = null }
         }
+        MusicSheet.LYRICS -> ModalBottomSheet(
+            onDismissRequest = { sheet = null }, containerColor = Cinema.Sheet,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) { LyricsSheet(player, title, artist, album, duration) { position } }
         null -> Unit
     }
 }
@@ -347,7 +356,7 @@ private fun Transport(player: Player, playing: Boolean, buffering: Boolean, shuf
     }
 }
 
-/** Equalizer, sleep timer, speed, queue. */
+/** Equalizer, sleep timer, speed, queue, lyrics. */
 @Composable
 private fun ToolsRow(timers: PlaybackTimers, speed: Float, onSheet: (MusicSheet) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -355,6 +364,7 @@ private fun ToolsRow(timers: PlaybackTimers, speed: Float, onSheet: (MusicSheet)
         Tool(Icons.Rounded.Bedtime, if (timers.sleepChoice != 0) "Sleep on" else "Sleep", timers.sleepChoice != 0) { onSheet(MusicSheet.OPTIONS) }
         Tool(Icons.Rounded.Speed, "${speed.toString().removeSuffix(".0")}×", speed != 1f) { onSheet(MusicSheet.OPTIONS) }
         Tool(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", false) { onSheet(MusicSheet.QUEUE) }
+        Tool(Icons.Rounded.Lyrics, "Lyrics", false) { onSheet(MusicSheet.LYRICS) }
     }
 }
 
@@ -385,7 +395,7 @@ private fun LayoutSheet(current: MusicLayout, onPick: (MusicLayout) -> Unit) {
 private fun Tool(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     val tint = if (active) Cinema.AccentText else Color.White.copy(alpha = 0.8f)
     Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp), // five fit a 360 dp phone
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null, Modifier.size(24.dp), tint = tint)
@@ -430,4 +440,74 @@ private fun QueueSheet(player: Player, version: Int) {
             }
         }
     }
+}
+
+private sealed interface LyricsState {
+    data object Loading : LyricsState
+    data object Missing : LyricsState
+    data object Offline : LyricsState
+    class Shown(val lyrics: Lyrics.Result) : LyricsState
+}
+
+/**
+ * The playing song's lyrics ([Lyrics.find]). Synced lyrics light the current line, follow the song (unless the
+ * listener is scrolling) and seek when a line is tapped; plain lyrics just scroll. Reloads when the song changes.
+ */
+@Composable
+private fun LyricsSheet(player: Player, title: String, artist: String?, album: String?, durationMs: Long, position: () -> Long) {
+    val context = LocalContext.current
+    val item = player.currentMediaItem ?: return
+    val id = item.mediaId.ifEmpty { title }
+    val uri = item.localConfiguration?.uri
+    // Nothing leaves the phone for Locker songs or radio.
+    val online = !item.isRadio() && !Locker.owns(context, item.mediaId) && !(uri != null && Locker.owns(context, uri.toString()))
+    val state by produceState<LyricsState>(LyricsState.Loading, id) {
+        value = LyricsState.Loading
+        val track = Lyrics.Track(id, title, artist, album, durationMs, uri?.takeIf { it.scheme == "file" }?.path, PlaybackService.currentTags(), online)
+        value = try {
+            Lyrics.find(context, track)?.let { LyricsState.Shown(it) } ?: LyricsState.Missing
+        } catch (e: java.io.IOException) {
+            LyricsState.Offline
+        } catch (e: org.json.JSONException) {
+            LyricsState.Offline
+        }
+    }
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        SheetTitle("Lyrics")
+        when (val s = state) {
+            LyricsState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Cinema.AccentFill)
+            }
+            LyricsState.Missing -> Dim(if (online) "No lyrics found for this song." else "No lyrics in this file. Lyrics aren't looked up online for Locker songs or radio.")
+            LyricsState.Offline -> Dim("Couldn't reach LRCLIB, the online lyrics service. Check the connection and open Lyrics again.")
+            is LyricsState.Shown -> LyricsLines(s.lyrics, player, position)
+        }
+    }
+}
+
+@Composable
+private fun LyricsLines(lyrics: Lyrics.Result, player: Player, position: () -> Long) {
+    val list = rememberLazyListState()
+    val current by remember(lyrics) { derivedStateOf { if (lyrics.synced) Lyrics.currentLine(lyrics.lines, position()) else -1 } }
+    LaunchedEffect(current) {
+        if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+    }
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), state = list) {
+        itemsIndexed(lyrics.lines) { i, line ->
+            val seek = line.timeMs?.let { t -> Modifier.clickable { player.seekTo(t) } } ?: Modifier
+            Text(
+                line.text.ifEmpty { "♪" },
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).then(seek)
+                    .padding(horizontal = 8.dp, vertical = if (lyrics.synced) 7.dp else 2.dp),
+                style = if (lyrics.synced) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                color = when {
+                    !lyrics.synced || i == current -> Color.White
+                    i < current -> Cinema.TextDim.copy(alpha = 0.6f)
+                    else -> Cinema.TextDim
+                },
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Dim(if (lyrics.source == Lyrics.LRCLIB) "Lyrics: LRCLIB (lrclib.net)" else "From ${lyrics.source}")
 }

@@ -105,6 +105,7 @@ Every song on your phone, A to Z, with a count at the top (*N songs on this phon
 - **Search:** the **Song or artist** box filters the list.
 - **Shuffle:** the round amber button plays the songs currently shown in random order.
 - **Rows** show the album art (or a coloured tile), the title, and the artist and length. Tap a song to play the list from there.
+- **Lyrics:** shows the song's lyrics from its own tags or a `.lrc` file with the same name beside it, else looks them up on LRCLIB (lrclib.net), a free lyrics database. Synced lyrics light up line by line and follow the song; tap a line to jump there. Locker songs and radio are never looked up online.
 - **Background play:** music keeps playing after you leave the player, with controls in the notification and on the lock screen.
 
 ---

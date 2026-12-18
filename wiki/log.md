@@ -736,3 +736,19 @@ and a music-only `SheetHost`. Outside the shell (`LocalOpenNowPlaying` null) the
 player screen. **Not changed:** tapping a song in a list still starts `PlayerActivity`, which builds the playlist.
 **Limits:** sleep timer / A-B loop end when the sheet closes; no Telegram download progress or Jellyfin progress
 reports from the sheet. Verified: `assembleDebug` OK, installed on the A142; gestures not yet tried by the owner.
+
+## [2026-12-18] feature | Lyrics in Now Playing (clean-room spec §3)
+**Provenance.** Built from `CLEANROOM_SPEC.md` section 3 only, by the session that never opened the decompiled MinioS
+code or its APK, plus LRCLIB's own public API docs (lrclib.net/docs.md) and Media3 class signatures. Values ours.
+
+**What.** New **Lyrics** tool (fifth in the tools row; tools narrowed 76 → 64 dp so five fit a 360 dp phone) opens a
+sheet. Sources in order: the file's tags (new `PlaybackService.currentTags()`), a same-name `.lrc` file, then LRCLIB.
+Synced lyrics highlight the current line, auto-scroll (not while the listener scrolls) and seek on tap; credit
+"Lyrics: LRCLIB (lrclib.net)". **Values chosen:** title overlap ≥ 0.6, artist ≥ 0.5 (shared words over the longer
+side), length within 8 s (LRCLIB itself allows ±2 s on `/api/get`, so `/api/search` is the fallback), misses re-asked
+after 14 days, User-Agent `MACP/<version> (Android media player)` (LRCLIB asks clients to name themselves; no homepage
+URL added, to keep the owner's GitHub handle out of every request: add one if wanted). Not done: lyrics.ovh fallback
+(plain only, unreliable), SYLT binary synced frames, LRC `[offset:]`. **Privacy:** LRCLIB row added to
+`docs/privacy-policy.md` and `website/privacy.html` (effective date left to the session editing those files);
+`docs/user-guide.md` Music section updated. Verified: `assembleDebug` OK, all 71 unit tests pass (`LyricsTest` 5/5),
+installed on the A142; not yet tried on screen by the owner.

@@ -31,11 +31,12 @@ With your permission (Android's "Music and audio" and "Videos" permissions), MAC
 | **Your network drives** | When you browse them | Your drive's credentials and file requests go only to that drive. |
 | **Web links** | When you play a link | The request goes only to the server in that link. |
 | **Radio Browser** (radio-browser.info) | Only if Internet radio is unlocked and you open Music → Radio | Your phone's country code (from its region setting) to list popular stations there, what you type in the station search, and which station you play (the directory counts plays). The station itself then receives the stream request, like a web link. Favourite stations are kept only on your device. |
+| **LRCLIB** (lrclib.net), a free lyrics database | Only when you open **Lyrics** in the music player and the song has no lyrics of its own (in its tags or a `.lrc` file beside it). Never for Locker songs or radio | The song's title, artist, album and length, to find its lyrics. What comes back, including "no lyrics found", is cached on your device so the same song isn't asked again. |
 | **Google Cast** | Only when you cast | The media you cast is sent to your Chromecast or Google TV on your network. Casting uses Google Play services; Google's [privacy policy](https://policies.google.com/privacy) applies. |
 
 MACP does not sell or share your data with anyone else, and it does not use your data for advertising. Telegram's own sponsored messages are shown in channels because Telegram's API terms require it; Telegram chooses them.
 
-All connections to Telegram, TMDB and OpenSubtitles are encrypted. Connections to your own Jellyfin server, network drives and web links use whatever the address you entered supports (plain HTTP is allowed for home servers).
+All connections to Telegram, TMDB, OpenSubtitles and LRCLIB are encrypted. Connections to your own Jellyfin server, network drives and web links use whatever the address you entered supports (plain HTTP is allowed for home servers).
 
 ## 4. Deleting your data
 

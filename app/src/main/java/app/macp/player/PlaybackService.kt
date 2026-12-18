@@ -12,6 +12,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -54,6 +55,11 @@ class PlaybackService : MediaSessionService() {
         @Volatile private var frameRateOf: (() -> Float)? = null
         /** The playing video's frame rate in fps, or 0 when unknown. */
         fun videoFrameRate(): Float = frameRateOf?.invoke()?.takeIf { it > 0f } ?: 0f
+
+        // Likewise the file's tags: they don't cross to a MediaController. Cleared in onDestroy, so no leak.
+        @Volatile private var tagsOf: (() -> List<Metadata.Entry>)? = null
+        /** The playing track's tags (ID3 frames, Vorbis comments, MP4 atoms), for embedded lyrics. Main thread. */
+        fun currentTags(): List<Metadata.Entry> = tagsOf?.invoke().orEmpty()
 
         /** The DLNA TV playing now, or null while playback is on the phone or a Chromecast. */
         val dlnaDevice = MutableStateFlow<DlnaDevice?>(null)
@@ -125,6 +131,10 @@ class PlaybackService : MediaSessionService() {
         player.skipSilenceEnabled = Settings.skipSilence
         applySkipSilence = { player.skipSilenceEnabled = it }
         frameRateOf = { player.videoFormat?.frameRate ?: 0f }
+        tagsOf = {
+            player.currentTracks.groups.flatMap { g -> (0 until g.length).mapNotNull { g.getTrackFormat(it).metadata } }
+                .flatMap { m -> (0 until m.length()).map { m[it] } }
+        }
         // Start every file in the languages picked last time (the track list in the player remembers them).
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
             Settings.preferredAudioLanguage.ifEmpty { null }?.let { setPreferredAudioLanguage(it) }
@@ -219,6 +229,7 @@ class PlaybackService : MediaSessionService() {
         running = false
         applySkipSilence = null
         frameRateOf = null
+        tagsOf = null
         switchDlna = null
         dlnaDevice.value = null
         StreamCache.cancel()

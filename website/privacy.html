@@ -59,10 +59,11 @@
       <tr><td><b>Your network drives</b></td><td>When you browse them</td><td>Your drive's credentials and file requests go only to that drive.</td></tr>
       <tr><td><b>Web links</b></td><td>When you play a link</td><td>The request goes only to the server in that link.</td></tr>
       <tr><td><b>Radio Browser</b> (radio-browser.info)</td><td>Only if Internet radio is unlocked and you open Music → Radio</td><td>Your phone's country code (from its region setting) to list popular stations there, what you type in the station search, and which station you play (the directory counts plays). The station itself then receives the stream request, like a web link. Favourite stations are kept only on your device.</td></tr>
+      <tr><td><b>LRCLIB</b> (lrclib.net), a free lyrics database</td><td>Only when you open <b>Lyrics</b> in the music player and the song has no lyrics of its own (in its tags or a <code>.lrc</code> file beside it). Never for Locker songs or radio</td><td>The song's title, artist, album and length, to find its lyrics. What comes back, including “no lyrics found”, is cached on your device so the same song isn't asked again.</td></tr>
       <tr><td><b>Google Cast</b></td><td>Only when you cast</td><td>The media you cast is sent to your Chromecast or Google TV on your network. Casting uses Google Play services; Google's <a href="https://policies.google.com/privacy">privacy policy</a> applies.</td></tr>
       </tbody></table>
       <p>MACP does not sell or share your data with anyone else, and it does not use your data for advertising. Telegram's own sponsored messages are shown in channels because Telegram's API terms require it; Telegram chooses them.</p>
-      <p>All connections to Telegram, TMDB and OpenSubtitles are encrypted. Connections to your own Jellyfin server, network drives and web links use whatever the address you entered supports (plain HTTP is allowed for home servers).</p>
+      <p>All connections to Telegram, TMDB, OpenSubtitles and LRCLIB are encrypted. Connections to your own Jellyfin server, network drives and web links use whatever the address you entered supports (plain HTTP is allowed for home servers).</p>
       <h2>4. Deleting your data</h2>
       <ul>
       <li><b>Log out of Telegram:</b> Telegram section → account button → <b>Log out</b>. This ends the session and deletes MACP's Telegram data from the device.</li>
