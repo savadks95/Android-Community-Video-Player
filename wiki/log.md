@@ -709,3 +709,14 @@ recorded into a `GraphicsLayer` (`recordPage`/`rememberPageLayer` in Theme.kt) a
 its own position, with a 24 dp `BlurEffect` (TileMode.Clamp) and a 50% `Stage` veil, under the existing Panel fill and
 hairline. Built from public Compose docs (GraphicsLayer record/drawLayer, RenderEffect); values ours. Cinema and Box
 office unchanged. Verified: `assembleDebug` OK, installed on the A142; on-screen look not yet checked by the owner.
+
+## [2026-12-18] feature | "Eclipse" true-black theme and denser music lists (clean-room spec §1 extras)
+Owner asked to finish section 1's optional extras. Same provenance as the Haze entry: `CLEANROOM_SPEC.md` only,
+values ours. **Eclipse** (`AppTheme.ECLIPSE`, appended): Stage `#000000`, Panel white α 0x17 (~9%), PanelHigh α 0x29
+(~16%), Line α 0x24 (~14%), accent `#F4F4F6` with ink `#0A0A0C`, Text `#F7F7F8`, TextDim `#9C9CA4`, Danger `#FF6E66`,
+solid Sheet `#0E0E10` / Dialog `#151518`, no `Backdrop` (pages stay pure black, so the player keeps the blurred-cover
+look). New `Palette.seeThrough` (Panel has alpha) now gates no-elevation and the frosted dock, so Eclipse's dock frosts
+too; `glass` still gates backdrop/tint/wallpaper. **Music lists**: songs, playlists and artists use
+`ListRow(dense = true)` (one-line 13 sp SemiBold title, 3 dp padding) with 46 dp covers, in every theme; chips and
+buttons were already pills and radii already 10-16 dp, so unchanged. Verified: `assembleDebug` OK, `app.macp.ui.*`
+tests 7/7, installed on the A142; on-screen look not yet checked by the owner.

@@ -145,6 +145,9 @@ private fun LocalItem.toMediaItem(): MediaItem =
 
 private fun plural(n: Int, one: String) = "$n $one" + if (n == 1) "" else "s"
 
+/** Cover size in the music lists' dense rows. */
+private val RowArt = 46.dp
+
 /** A song's ⋮ menu target; [playlistId]/[index] are set on a playlist page, where it can also be moved or removed. */
 private data class SongTarget(val song: LocalItem, val playlistId: Long? = null, val index: Int = 0, val count: Int = 0)
 
@@ -409,10 +412,10 @@ private fun LibraryGrid(
                 itemsIndexed(shownPlaylists, key = { _, p -> "pl:${p.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, p ->
                     val first = p.paths.firstNotNullOfOrNull(byPath::get)
                     ListRow(
-                        p.name, plural(p.paths.count { it in byPath }, "song"), { onPlaylist(p.id) },
+                        p.name, plural(p.paths.count { it in byPath }, "song"), { onPlaylist(p.id) }, dense = true,
                         leading = {
-                            if (first != null) SongArt(first, Modifier.size(52.dp).clip(MaterialTheme.shapes.small))
-                            else Box(Modifier.size(52.dp).clip(MaterialTheme.shapes.small).background(paletteFor(p.name)), contentAlignment = Alignment.Center) {
+                            if (first != null) SongArt(first, Modifier.size(RowArt).clip(MaterialTheme.shapes.small))
+                            else Box(Modifier.size(RowArt).clip(MaterialTheme.shapes.small).background(paletteFor(p.name)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = Color.White.copy(alpha = 0.7f))
                             }
                         },
@@ -434,9 +437,9 @@ private fun LibraryGrid(
                 if (shownArtists.isEmpty()) full { EmptyState("No artists", "Nothing matches “$q”.") }
                 itemsIndexed(shownArtists, key = { _, a -> a.name }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, a ->
                     ListRow(
-                        a.name, plural(a.songs.size, "song"), { onArtist(a.name) },
+                        a.name, plural(a.songs.size, "song"), { onArtist(a.name) }, dense = true,
                         leading = {
-                            Box(Modifier.size(52.dp).clip(CircleShape).background(paletteFor(a.name)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(RowArt).clip(CircleShape).background(paletteFor(a.name)), contentAlignment = Alignment.Center) {
                                 Text(a.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = Color.White)
                             }
                         },
@@ -458,9 +461,9 @@ private fun SongRow(song: LocalItem, onMenu: () -> Unit, onClick: () -> Unit) {
         song.durationMs.takeIf { it > 0 }?.let { formatDuration((it / 1000).toInt()) },
     ).joinToString(" · ")
     ListRow(
-        song.title, line, onClick, onLongClick = onMenu,
+        song.title, line, onClick, onLongClick = onMenu, dense = true,
         trailing = { IconButton(onClick = onMenu) { Icon(Icons.Rounded.MoreVert, "Song options", tint = Cinema.TextDim) } },
-        leading = { SongArt(song, Modifier.size(52.dp).clip(MaterialTheme.shapes.small)) },
+        leading = { SongArt(song, Modifier.size(RowArt).clip(MaterialTheme.shapes.small)) },
     )
 }
 

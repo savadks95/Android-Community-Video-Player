@@ -102,7 +102,7 @@ fun MoreScreen(modifier: Modifier = Modifier) {
         item {
             Column(Modifier.padding(vertical = 8.dp)) {
                 Text("Theme", style = MaterialTheme.typography.titleSmall)
-                Text("Cinema is velvet and amber; Box office is ink black and coral; Haze is frosted glass tinted by the song playing.", style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
+                Text("Cinema is velvet and amber; Box office is ink black and coral; Haze is frosted glass tinted by the song playing; Eclipse is true black for OLED screens.", style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim)
                 Spacer(Modifier.height(10.dp))
                 var theme by remember { mutableStateOf(Cinema.theme) }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {

@@ -41,8 +41,9 @@ add a SHA-1 disk cache; negative-result `HashSet`s avoid retrying misses.
 ## State
 
 Global singletons + `Store.version: StateFlow<Int>` (bumped per write) drive
-re-query via `produceState(..., version)`. Theme: three dark palettes the user picks in More → Appearance,
-`AppTheme.CINEMA`, `AppTheme.SEATS` ("Box office") and `AppTheme.HAZE` ("Haze"), stored as the `Settings.theme`
+re-query via `produceState(..., version)`. Theme: four dark palettes the user picks in More → Appearance,
+`AppTheme.CINEMA`, `AppTheme.SEATS` ("Box office"), `AppTheme.HAZE` ("Haze") and `AppTheme.ECLIPSE` ("Eclipse",
+true black for OLED: Haze-style see-through white surfaces, flat `#000` pages, no backdrop), stored as the `Settings.theme`
 ordinal (append new entries, never reorder). Every call site reads `Cinema.X`.
 
 ## Glass theme ("Haze")
@@ -68,10 +69,16 @@ A `Palette` with `Backdrop` set is a glass theme (`Palette.glass`). Built 2026-1
   `FLAG_SHOW_WALLPAPER`, a ~62% dark veil and `setBackgroundBlurRadius(90)`, only while audio-only, not in PiP, on a
   glass theme and while `isCrossWindowBlurEnabled` (tracked by `addCrossWindowBlurEnabledListener`, since battery
   saver turns blur off). Video always gets the opaque black window back.
-- **Frosted dock:** `PillNavBar(page = ...)` on glass draws the page under it blurred (24 dp `BlurEffect`, Clamp)
+- **See-through vs glass:** `Palette.seeThrough` (`Panel` has alpha) drives no tonal elevation and the frosted dock;
+  `Palette.glass` (`Backdrop` set) adds the lit backdrop, cover tint, wallpaper blur and cover hairline. Haze is
+  both; Eclipse is see-through only.
+- **Frosted dock:** `PillNavBar(page = ...)` with see-through panels draws the page under it blurred (24 dp `BlurEffect`, Clamp)
   under a 50% `Stage` veil. The page is recorded once with `Modifier.recordPage(rememberPageLayer())` (a
   `GraphicsLayer`; the dock re-draws the same display list, so scrolling updates it without re-recording). The bar
   must sit outside the recorded Box. Android 11 and older: no blur, just the veil.
+
+Music lists (songs, playlists, artists) use `ListRow(dense = true)`: one-line 13 sp SemiBold title, 3 dp row padding,
+46 dp covers (`RowArt`), in every theme. Other `ListRow` callers keep the roomier default.
 
 ## Seasonal effects (hidden extra)
 

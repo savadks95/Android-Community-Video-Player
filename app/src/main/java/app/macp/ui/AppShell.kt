@@ -244,7 +244,10 @@ fun PrimaryButton(
     }
 }
 
-/** A tappable list row: leading visual, optional small [eyebrow], title, subtitle, trailing. */
+/**
+ * A tappable list row: leading visual, optional small [eyebrow], title, subtitle, trailing. [dense] is for long
+ * lists like songs: a one-line 13 sp title and less padding, so more rows fit.
+ */
 @Composable
 fun ListRow(
     title: String,
@@ -253,20 +256,24 @@ fun ListRow(
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
     onLongClick: (() -> Unit)? = null,
+    dense: Boolean = false,
     trailing: @Composable () -> Unit = {},
     leading: @Composable () -> Unit,
 ) {
     Row(
         modifier.fillMaxWidth()
             .pressRing(onClick, onLongClick)
-            .padding(horizontal = 5.dp, vertical = 6.dp),
+            .padding(horizontal = 5.dp, vertical = if (dense) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             if (eyebrow != null) Text(eyebrow, style = CaptionStyle.copy(fontSize = 11.sp), color = Cinema.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                title, style = if (dense) MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp) else MaterialTheme.typography.titleSmall,
+                maxLines = if (dense) 1 else 2, overflow = TextOverflow.Ellipsis,
+            )
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Cinema.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing()

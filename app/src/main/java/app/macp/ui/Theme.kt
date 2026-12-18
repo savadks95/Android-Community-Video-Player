@@ -75,6 +75,8 @@ class Palette(
     val Backdrop: Color? = null,
 ) {
     val glass: Boolean get() = Backdrop != null
+    /** Panels are see-through white: no tonal elevation, and the floating dock frosts the page under it. */
+    val seeThrough: Boolean get() = Panel.alpha < 1f
     val Accent: Brush = SolidColor(AccentFill)
     /** Ring around the focused or pressed item. */
     val Focus: Color = AccentFill
@@ -143,11 +145,33 @@ private val hazePalette = Palette(
     Backdrop = Color(0xFF283140),
 )
 
+/**
+ * "Eclipse": true black for OLED screens (black pixels are off), with Haze's see-through white surfaces and a plain
+ * white accent, but no lit backdrop: pages stay pure black. Values are our own (see wiki/log.md, 2026-12-18).
+ */
+private val eclipsePalette = Palette(
+    Stage = Color(0xFF000000),
+    Panel = Color(0x17FFFFFF), // ~9% white
+    PanelHigh = Color(0x29FFFFFF), // ~16% white
+    Line = Color(0x24FFFFFF), // ~14% white hairlines
+    AccentFill = Color(0xFFF4F4F6),
+    AccentText = Color(0xFFEDEDF0),
+    OnAccent = Color(0xFF0A0A0C),
+    Danger = Color(0xFFFF6E66),
+    Text = Color(0xFFF7F7F8),
+    TextDim = Color(0xFF9C9CA4),
+    AccentWarm = Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color(0x05FFFFFF))),
+    Scrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xF0000000)),
+    Sheet = Color(0xFF0E0E10),
+    Dialog = Color(0xFF151518),
+)
+
 /** The themes the user can pick ([Settings.theme] stores the ordinal: append new ones, never reorder). */
 enum class AppTheme(val label: String, internal val palette: Palette) {
     CINEMA("Cinema", cinemaPalette),
     SEATS("Box office", seatsPalette),
     HAZE("Haze", hazePalette),
+    ECLIPSE("Eclipse", eclipsePalette),
 }
 
 /** The live colour set. Backed by [theme] state so swapping it recomposes the whole app. Every field stays `Cinema.X`. */
@@ -215,8 +239,8 @@ fun rememberPageLayer(): PageLayer {
     return remember(layer) { PageLayer(layer) }
 }
 
-/** On a glass theme, draws this page into [page] too (one display list, reused by the bar's blur). */
-fun Modifier.recordPage(page: PageLayer): Modifier = if (!Cinema.theme.palette.glass) this else
+/** With see-through panels, draws this page into [page] too (one display list, reused by the bar's blur). */
+fun Modifier.recordPage(page: PageLayer): Modifier = if (!Cinema.theme.palette.seeThrough) this else
     onGloballyPositioned { page.origin = it.positionInWindow() }
         .drawWithContent {
             page.layer.record { this@drawWithContent.drawContent() }
@@ -265,8 +289,8 @@ private fun schemeFor(p: Palette) = darkColorScheme(
     outline = p.Line,
     outlineVariant = p.Line,
     error = p.Danger,
-    // Glass gets its depth from hairlines, not tonal elevation (a white tint would wash out the panels).
-    surfaceTint = if (p.glass) Color.Transparent else p.AccentFill,
+    // See-through themes get their depth from hairlines, not tonal elevation (a white tint would wash out the panels).
+    surfaceTint = if (p.seeThrough) Color.Transparent else p.AccentFill,
 )
 
 /** Montserrat (OFL): a wide geometric sans that holds up as heavy title-card type and as small labels. */

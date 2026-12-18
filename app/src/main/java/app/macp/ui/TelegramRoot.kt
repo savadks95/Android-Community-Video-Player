@@ -174,7 +174,7 @@ private fun downloadStatus(file: TdApi.File): String {
 /**
  * Floating dock: every tab shows its glyph and a small caption; one projector-amber pill slides under the
  * selected glyph. Its two ends ride separate springs (the leading end quicker), so the pill stretches toward
- * the new tab and settles: fluid, not a jump. [leading] sits before the tabs. On a glass theme with a [page]
+ * the new tab and settles: fluid, not a jump. [leading] sits before the tabs. With see-through panels and a [page]
  * (see [recordPage]) the dock is frosted: the page under it shows through blurred (Android 12+; plain veil before).
  */
 @Composable
@@ -212,7 +212,7 @@ fun <T> PillNavBar(
         modifier
             .clip(RoundedCornerShape(50))
             .then(
-                if (page == null || !Cinema.theme.palette.glass) Modifier
+                if (page == null || !Cinema.theme.palette.seeThrough) Modifier
                 else Modifier.drawBehind {
                     // The page right under the dock, blurred, then a dark veil so the captions read over any picture.
                     frost.renderEffect = BlurEffect(24.dp.toPx(), 24.dp.toPx(), TileMode.Clamp)

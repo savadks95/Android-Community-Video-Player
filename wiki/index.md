@@ -17,7 +17,7 @@ reads them. See `AGENTS.md` for the rules, `log.md` for history.
 - [[player-engine]] — `app.macp.player`: Media3 core, routing, DataSources,
   read-ahead cache, equalizer, cast, extractors, subtitles.
 - [[ui-compose]] — `app.macp.ui` + player screens: manual nav, four image
-  loaders, state over globals, the three themes (incl. the "Haze" glass theme with cover tint).
+  loaders, state over globals, the four themes (incl. the "Haze" glass theme with cover tint and true-black "Eclipse").
 - [[media-tools]] — Save as audio / Cut (Media3 Transformer → Music|Movies/MACP) and
   the Locker (private storage behind the phone's screen lock).
 - [[data-integrations]] — persistence (SQLite/Prefs/files), TDLib, Jellyfin/TMDb
